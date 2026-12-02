@@ -881,6 +881,15 @@ const PINCH_START = 0.08; // the fingers' distance must change by 8% to zoom
         if (!pinch || e.touches.length !== 2) {
             return;
         }
+        // In the Reso preview, a pinch the score can't follow (it is already as small or as big as it goes)
+        // is left to the browser, which zooms the website instead (#40).
+        if (embedded && !pinch.zooming) {
+            const ratio = dist(e.touches) / pinch.dist;
+            if (Math.abs(ratio - 1) >= PINCH_START && clampZoom(pinch.zoom * ratio) === pinch.zoom) {
+                pinch = null;
+                return;
+            }
+        }
         if (e.cancelable) {
             e.preventDefault();
         }

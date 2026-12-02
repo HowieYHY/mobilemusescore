@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stand-in for the Reso website's score preview</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: #f5f3ee; color: #222; }
+  header { padding: 12px 16px; background: #1b2a4a; color: #fff; }
+  main { padding: 16px; max-width: 760px; }
+  iframe { width: 100%; height: 70vh; border: 2px solid #1b2a4a; border-radius: 8px; background: #fff; }
+</style>
+<header><strong>Stand-in for the Reso website</strong>: PocketScore sits in a frame, as in the Preview. Pinch the page around it to zoom the "website".</header>
+<main>
+  <p>Test: zoom in on this page, then pinch inside the score. Once the score can't go smaller (or bigger), the pinch should zoom this page instead.</p>
+  <iframe id="f" src="/?embed=reso" allow="autoplay" title="PocketScore"></iframe>
+  <p>More page text, so there is something to zoom: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
+</main>
+<script>
+  // what the website's ScorePreview does: hand the score over when PocketScore says it is ready
+  const file = new URLSearchParams(location.search).get("score") || "I am move it(howie version).mscz";
+  const bytes = fetch("/score?name=" + encodeURIComponent(file)).then((r) => r.arrayBuffer());
+  window.addEventListener("message", async (e) => {
+    if (e.source === document.getElementById("f").contentWindow && e.data?.type === "pocketscore-ready") {
+      document.getElementById("f").contentWindow.postMessage({ type: "pocketscore-open", name: file, data: (await bytes).slice(0) }, location.origin);
+    }
+  });
+</script>

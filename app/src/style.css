@@ -318,6 +318,10 @@ body:has(#empty:not([hidden])) .zoom { display: none; }
 /* Page by page: one page per screen (bigger when zoomed in); main.ts moves and turns them with the
    finger (a swipe turns one and the view locks onto it), so the browser mustn't scroll by itself. */
 .viewer.turn { touch-action: none; }
+/* In the Reso preview a pinch the score can't use (already as small or as big as it goes) is left to the
+   browser, which then zooms the website around it (#40): the page must allow pinch-zoom for that. */
+.embedded .viewer { touch-action: pan-x pan-y pinch-zoom; }
+.embedded .viewer.turn { touch-action: pinch-zoom; }
 .pages.turn, .focus .pages.turn { gap: 0; padding: 0; }
 .pages.turn .slot { flex: none; display: flex; align-items: center; justify-content: center; }
 

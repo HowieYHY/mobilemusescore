@@ -781,4 +781,8 @@
     "files": [],
     "words": ["touchType", "ui.rewind.onclick", "fingerTapIsFree"]
   }
+  ,"embed-pinch-test": {
+    "files": [],
+    "words": ["embedded && !pinch.zooming", ".embedded .viewer"]
+  }
 }

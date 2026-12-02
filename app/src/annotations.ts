@@ -185,7 +185,9 @@ export class Annotations {
                 return;
             }
             const stylus = t?.touchType === "stylus" || this.lastPointerType === "pen";
-            if (e.touches.length === 1 && (stylus || this.fingerDraws)) {
+            // A stylus always draws, even with a palm resting on the screen (then touches.length
+            // is above 1 and the page scrolled under the pen, #36); a finger only when alone.
+            if (stylus ? t?.touchType === "stylus" || e.touches.length === 1 : e.touches.length === 1 && this.fingerDraws) {
                 e.preventDefault();
             }
         }, { passive: false });

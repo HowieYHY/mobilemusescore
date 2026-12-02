@@ -776,5 +776,9 @@
       "VITE_USAGE_URL",
       "pocketscore.owner"
     ]
+  },
+  "rewind-stylus-test": {
+    "files": [],
+    "words": ["touchType", "ui.rewind.onclick", "fingerTapIsFree"]
   }
 }

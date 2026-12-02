@@ -1832,6 +1832,13 @@ let pendingPlay = false;
 ui.rewind.onclick = () => {
     void engine.stop();
     void engine.seek(0);
+    // the view follows the music only while it plays, so a paused score stayed wherever it was (#42)
+    state.followUntil = 0;
+    if (pageTurn()) {
+        turnTo(0);
+    } else {
+        ui.viewer.scrollTo({ left: 0, top: 0, behavior: "smooth" });
+    }
 };
 
 ui.seek.addEventListener("input", () => {

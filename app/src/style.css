@@ -1491,11 +1491,28 @@ body:has(#empty:not([hidden])) #focus-toggle { display: none; }
 .ou-body.busy { opacity: 0.45; }
 .ou-empty { text-align: center; padding: 56px 0; }
 .ask.owner p { color: var(--ou-ink-2); }  /* the base question box styles its paragraphs: these are the screen's own */
-.ask.owner .ou-alltime { margin: 0 2px 14px; font-size: 13px; color: var(--ou-mute); }
+.ask.owner .ou-alltime { margin: 10px 2px 22px; font-size: 12.5px; color: var(--ou-mute); }
 .ask.owner .ou-note { font-size: 12.5px; color: var(--ou-mute); margin: 4px 0 0; line-height: 1.45; }
 .ask.owner .ou-foot { margin-top: 18px; max-width: 70ch; }
 .ask.owner .ou-empty { color: var(--ou-ink-2); }
 .owner:focus { outline: none; }
+
+/* the summary: four plain figures in one panel, read before anything else */
+.ou-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 6px 0; border-radius: 16px; border: 1px solid var(--ou-line);
+  background: linear-gradient(180deg, var(--ou-card-2), var(--ou-card)); }
+.ou-fig { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 20px 16px; }
+.ou-fig + .ou-fig { border-left: 1px solid var(--ou-line); }
+.ou-fig dt { font-size: 13px; font-weight: 500; color: var(--ou-ink-2); }
+.ou-fig dd { margin: 0; }
+.ou-fig .ou-num { font-size: clamp(28px, 4.4vw, 40px); font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; }
+.ask.owner .ou-fig .ou-note { margin: 2px 0 0; }
+@media (max-width: 700px) {
+  .ou-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ou-fig { padding: 12px 16px 14px; }
+  .ou-fig:nth-child(3) { border-left: 0; }
+  .ou-fig:nth-child(n+3) { border-top: 1px solid var(--ou-line); }
+}
+.ou-section { grid-column: span 6; margin: 18px 2px 0; font-size: 13px; font-weight: 600; letter-spacing: 0.01em; color: var(--ou-ink-2); }
 
 /* cards: one wide hero, two halves, three thirds, one wide table */
 .ou-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
@@ -1524,7 +1541,8 @@ body:has(#empty:not([hidden])) #focus-toggle { display: none; }
 .ou-stat:hover { background: rgba(255, 255, 255, 0.07); }
 .ou-stat[aria-pressed="true"] { background: rgba(91, 156, 242, 0.15); border-color: rgba(91, 156, 242, 0.6); box-shadow: inset 0 -2px 0 var(--ou-accent); }
 .ou-label { font-size: 12.5px; font-weight: 500; color: var(--ou-ink-2); }
-.ou-num { font-size: 24px; font-weight: 650; line-height: 1.15; letter-spacing: -0.01em; white-space: nowrap; }
+.ou-stat .ou-num { font-size: 20px; font-weight: 650; line-height: 1.15; letter-spacing: -0.01em; white-space: nowrap; }
+.ou-num { white-space: nowrap; }
 .ask.owner .ou-stat .ou-note { margin: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 960px) {
   .ou-metrics { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(142px, 1fr); overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: #36486a transparent; }

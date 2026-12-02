@@ -8,7 +8,7 @@
 //   - Settings' "Share anonymous usage counts" off sends nothing (the same flow with it on does: the control),
 //   - seven taps on the version line open the owner screen (a whole screen); a wrong key is refused, the right
 //     key shows the figures, is kept for next time and can be forgotten; fewer than seven taps open nothing,
-//   - the ranges (24 hours, 7 days, 1 month, 1 year): Singapore-time columns, nothing drawn before the first
+//   - the ranges (All time first, then 24 hours, 7 days, 1 month, 1 year): Singapore-time columns, nothing drawn before the first
 //     visit, every view adding up, hover and table views, with the browser set to New York time,
 //   - a copy built with no counter address has no owner screen and the setting is off, saying so.
 //
@@ -160,7 +160,9 @@ try {
     // ---- the counter's own answers: Singapore time, nothing before the first visit
     const SGT = 8 * 3600000, HOUR = 3600000, DAY = 24 * HOUR, WEEK = 7 * DAY;
     const get = async (range) => (await fetch(`${COUNTER}/stats?range=${range}`, { headers: { authorization: "Bearer " + env.STATS_KEY } })).json();
-    const [s24, s7, s30, s1y, bogus] = await Promise.all(["24h", "7d", "30d", "1y", "nonsense"].map(get));
+    const [s24, s7, s30, s1y, bogus, sAll] = await Promise.all(["24h", "7d", "30d", "1y", "nonsense", "all"].map(get));
+    check(sAll.range === "all" && sAll.unit === "day" && sAll.buckets.length === 1 && sAll.summary.people === sAll.total.people && sAll.summary.visits === sAll.total.visits,
+        "All time: daily columns from the first visit (1 so far), and its figures are the totals");
     check(bogus.range === "7d", "an unknown range falls back to 7 days");
     check(s24.unit === "hour" && s24.buckets.every((b) => b.t % HOUR === 0), "24 hours: hourly columns");
     check(s7.unit === "day" && s7.buckets.every((b) => (b.t + SGT) % DAY === 0), "7 days: daily columns that start at midnight Singapore time");
@@ -194,20 +196,26 @@ try {
     db.prepare("DELETE FROM sessions WHERE id IN ('owner-device-0001', 'other-person-0001')").run(); // so the counts below are the real ones
 
     // ---- the views on the screen
-    const hits = (card) => page.$$eval(`.ou-cards > .ou-card:nth-child(${card}) .ou-hit`, (e) => e.length);
-    const tableRows = (card) => page.$$eval(`.ou-cards > .ou-card:nth-child(${card}) tbody tr`, (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
+    const hits = (card) => page.$$eval(`.ou-cards > .ou-card:nth-of-type(${card}) .ou-hit`, (e) => e.length);
+    const tableRows = (card) => page.$$eval(`.ou-cards > .ou-card:nth-of-type(${card}) tbody tr`, (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
     const pressed = () => page.$$eval(".ou-controls .ou-seg:first-child button[aria-pressed=true]", (b) => b.map((x) => x.textContent).join());
-    check((await page.$$(".ou-controls .ou-seg:first-child button")).length === 4 && (await pressed()) === "7 days", "range choices: 24 hours, 7 days, 1 month, 1 year; 7 days at first");
+    check((await page.$$(".ou-controls .ou-seg:first-child button")).length === 5 && (await pressed()) === "All time", "range choices: All time, 24 hours, 7 days, 1 month, 1 year; All time at first");
+    // the summary comes first, with the four figures asked for, matching the counter's own totals
+    const labels = await page.$$eval(".ou-body > :first-child dt", (e) => e.map((x) => x.textContent));
+    check(await page.$eval(".ou-body > :first-child", (e) => e.classList.contains("ou-summary")) && labels.join() === "People,Hours used,Average per person,Median session", `the summary is the first thing, with ${labels.join(", ")}`);
+    const fig = await page.$$eval(".ou-summary .ou-fig", (fs) => fs.map((f) => f.querySelector("dd").textContent));
+    check(Number(fig[0]) === sAll.summary.people && Math.abs(Number(fig[1]) - sAll.summary.secs / 3600) < 0.06 && fig[3].length > 0, `its figures match the counter (${fig.join(" | ")})`);
+    await page.screenshot({ path: path.join(root, "build/usage/owner-alltime.png") });
     check((await page.$eval(".ou-tick", (l) => l.textContent.trim())) === "Leave out my own visits" && !(await page.$eval(".ou-tick input", (i) => i.checked)), "a tick: Leave out my own visits, off at first");
     const askedOthers = page.waitForRequest((r) => /who=others/.test(r.url()));
     await page.check(".ou-tick input");
     await askedOthers;
-    check(await until(async () => /without your own visits/.test(await page.textContent(".ou-alltime")), 5000), "ticking it asks the counter for everyone but the owner, and the all-time line says so");
+    check(await until(async () => /without your own visits/i.test(await page.textContent(".ou-alltime")), 5000), "ticking it asks the counter for everyone but the owner, and the all-time line says so");
     const askedAll = page.waitForRequest((r) => /who=all/.test(r.url()));
     await page.uncheck(".ou-tick input");
     await askedAll;
-    check(await until(async () => !/without your own/.test(await page.textContent(".ou-alltime")), 5000), "unticking brings everyone back");
-    check((await hits(1)) === s7.buckets.length, "the chart shows only the days since the first visit (1)");
+    check(await until(async () => !/without your own/i.test(await page.textContent(".ou-alltime")), 5000), "unticking brings everyone back");
+    check((await hits(1)) === sAll.buckets.length, "the chart shows only the days since the first visit (1)");
     const asked = page.waitForRequest((r) => /range=24h/.test(r.url()));
     await page.click(".ou-controls button:has-text('24 hours')");
     await asked;
@@ -217,15 +225,15 @@ try {
     const sgtHour = (ms) => new Intl.DateTimeFormat("en-SG", { timeZone: "Asia/Singapore", hour: "numeric", hour12: true }).format(ms);
     const nyHour = (ms) => new Intl.DateTimeFormat("en-SG", { timeZone: "America/New_York", hour: "numeric", hour12: true }).format(ms);
     const lastBucket = s24.buckets.at(-1);
-    await page.hover(".ou-cards > .ou-card:nth-child(1) .ou-hit:last-of-type");
-    const tipText = await page.textContent(".ou-cards > .ou-card:nth-child(1) .ou-tip");
-    check(await page.$eval(".ou-cards > .ou-card:nth-child(1) .ou-tip", (t) => !t.hidden) && tipText.includes(sgtHour(lastBucket.t)) && sgtHour(lastBucket.t) !== nyHour(lastBucket.t),
+    await page.hover(".ou-cards > .ou-card:nth-of-type(1) .ou-hit:last-of-type");
+    const tipText = await page.textContent(".ou-cards > .ou-card:nth-of-type(1) .ou-tip");
+    check(await page.$eval(".ou-cards > .ou-card:nth-of-type(1) .ou-tip", (t) => !t.hidden) && tipText.includes(sgtHour(lastBucket.t)) && sgtHour(lastBucket.t) !== nyHour(lastBucket.t),
         `hovering a column names it in Singapore time (${sgtHour(lastBucket.t)}, not ${nyHour(lastBucket.t)}): "${tipText.slice(0, 60)}"`);
-    check(await page.$eval(".ou-cards > .ou-card:nth-child(1) .ou-cross", (c) => c.style.display !== "none") && await page.$eval(".ou-cards > .ou-card:nth-child(1) .ou-mark", (c) => c.style.display !== "none"),
+    check(await page.$eval(".ou-cards > .ou-card:nth-of-type(1) .ou-cross", (c) => c.style.display !== "none") && await page.$eval(".ou-cards > .ou-card:nth-of-type(1) .ou-mark", (c) => c.style.display !== "none"),
         "hovering draws the crosshair and the marker on the point");
     check(/ SGT$/.test(await page.textContent(".ou-msg")), "the screen says its update time is SGT");
     // what to chart
-    const caption = () => page.textContent(".ou-cards > .ou-card:nth-child(1) .ou-cap");
+    const caption = () => page.textContent(".ou-cards > .ou-card:nth-of-type(1) .ou-cap");
     const before1 = await caption();
     await page.click(".ou-metrics button:has-text('Visits')");
     check((await caption()) !== before1 && /Visits/.test(await caption()), "the chart's metric switch changes what is drawn");
@@ -234,7 +242,7 @@ try {
     check(/Average visit/.test(await caption()), "...and so does Average visit");
     // when people use it
     check((await hits(2)) === 24, "when people use it: 24 hours of the day");
-    await page.click(".ou-cards > .ou-card:nth-child(2) .ou-seg button:has-text('Day of week')");
+    await page.click(".ou-cards > .ou-card:nth-of-type(2) .ou-seg button:has-text('Day of week')");
     check((await hits(2)) === 7, "...and 7 days of the week");
     check(sum((await tableRows(2)).map((r) => Number(r[1]))) === s24.summary.visits, "...adding up to the visits in the range");
     check((await hits(3)) === 7 && sum((await tableRows(3)).map((r) => Number(r[1]))) === s24.summary.visits, "how long visits last: 7 groups, adding up to the visits");
@@ -261,12 +269,20 @@ try {
     check(t1y.summary.newPeople === 5 && t30.summary.newPeople === 3, "new people are counted the first time ever");
     check(t7.buckets.length === 7 && t30.buckets.length === 30 && t1y.buckets[0].t <= t1y.since && t1y.since < t1y.buckets[0].t + WEEK, "the columns now reach back to the first visit and no further");
     // wait for something only the new range has (the summary's note and the chart's unit), not for a count the old range may share
-    const inRange = (text) => until(async () => (await page.textContent(".ou-stat .ou-note")).includes(text) && !(await page.$eval(".ou-body", (b) => b.classList.contains("busy"))), 5000);
+    const inRange = (text) => until(async () => (await caption()).includes(text) && !(await page.$eval(".ou-body", (b) => b.classList.contains("busy"))), 5000);
     await page.click(".ou-controls button:has-text('1 month')");
-    check((await inRange("1 month")) && (await hits(1)) === 30 && /per day/.test(await caption()), "1 month draws 30 days");
+    check((await inRange("per day")) && (await hits(1)) === 30 && /per day/.test(await caption()), "1 month draws 30 days");
     await page.click(".ou-controls button:has-text('1 year')");
-    check((await inRange("1 year")) && (await hits(1)) === t1y.buckets.length && /per week/.test(await caption()), `1 year draws the weeks since the first visit (${t1y.buckets.length}), per week`);
+    check((await inRange("per week")) && (await hits(1)) === t1y.buckets.length && /per week/.test(await caption()), `1 year draws the weeks since the first visit (${t1y.buckets.length}), per week`);
     check(Number((await page.$$eval(".ou-stat .ou-num", (n) => n.map((x) => x.textContent)))[0]) === 5, "1 year: 5 people");
+    // All time reaches back to the oldest visit (200 days: weekly columns) and its figures are the totals
+    const tAll = await get("all");
+    check(tAll.unit === "week" && tAll.buckets[0].t <= tAll.since && tAll.since < tAll.buckets[0].t + WEEK && tAll.buckets.every((b) => (b.t + SGT - 4 * DAY) % WEEK === 0),
+        `All time with older visits: weekly columns from the first visit (${tAll.buckets.length})`);
+    check(tAll.summary.people === 5 && tAll.summary.visits === tAll.total.visits && sum(tAll.buckets.map((b) => b.visits)) === tAll.summary.visits && Math.abs(tAll.summary.secs / 3600 - tAll.total.hours) < 1e-9,
+        "All time: 5 people, the columns add up to the visits, and the hours are the total's");
+    await page.click(".ou-controls button:has-text('All time')");
+    check((await inRange("per week")) && (await hits(1)) === tAll.buckets.length && Number(await page.textContent(".ou-summary .ou-fig dd")) === 5, "All time on the screen: the weeks since the first visit, 5 people in the summary");
     await page.screenshot({ path: path.join(root, "build/usage/owner-year.png") });
     // every chart is a line over an area, not columns
     const kinds = await page.$$eval(".ou-chart", (cs) => cs.map((c) => ({ lines: c.querySelectorAll(".ou-line").length, areas: c.querySelectorAll(".ou-area").length, bars: c.querySelectorAll(".ou-bar").length })));

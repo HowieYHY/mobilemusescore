@@ -10,7 +10,7 @@ import { USAGE_URL } from "./usage";
 const KEY = "pocketscore.owner";
 const PREFS = "pocketscore.owner.view";
 
-type RangeName = "24h" | "7d" | "30d" | "1y";
+type RangeName = "all" | "24h" | "7d" | "30d" | "1y";
 type MetricName = "people" | "newPeople" | "visits" | "secs" | "play" | "avg";
 type WhenName = "hour" | "weekday";
 type WhoName = "all" | "others" | "mine";
@@ -82,7 +82,7 @@ const LENGTHS = ["under 10 s", "10-30 s", "30-60 s", "1-5 min", "5-15 min", "15-
 
 // ---------------------------------------------------------------- views
 
-const RANGES: [RangeName, string][] = [["24h", "24 hours"], ["7d", "7 days"], ["30d", "1 month"], ["1y", "1 year"]];
+const RANGES: [RangeName, string][] = [["all", "All time"], ["24h", "24 hours"], ["7d", "7 days"], ["30d", "1 month"], ["1y", "1 year"]];
 const PER: Record<Stats["unit"], string> = { hour: "hour", day: "day", week: "week" };
 
 // time metrics are held in seconds and drawn in seconds, minutes or hours, whichever reads best for the data
@@ -99,12 +99,13 @@ const timeUnit = (maxSecs: number) => (maxSecs < 60 ? { div: 1, name: "seconds" 
 const oneDecimal = (n: number) => String(+n.toFixed(2));
 const quarter = (n: number) => String(+(Math.round(n * 4) / 4).toFixed(2)); // time in minutes or hours: nearest quarter
 
-interface View { range: RangeName; metric: MetricName; when: WhenName; who: WhoName }
+interface View { range: RangeName; metric: MetricName; when: WhenName; who: WhoName; v?: number }
+const VIEW_VERSION = 2; // 2: All time is the first view (a range saved before that is not carried over)
 function loadView(): View {
-    const v: View = { range: "7d", metric: "people", when: "hour", who: "all" };
+    const v: View = { range: "all", metric: "people", when: "hour", who: "all", v: VIEW_VERSION };
     try {
         const raw = JSON.parse(localStorage.getItem(PREFS) || "null");
-        if (raw && RANGES.some(([k]) => k === raw.range)) v.range = raw.range;
+        if (raw && raw.v === VIEW_VERSION && RANGES.some(([k]) => k === raw.range)) v.range = raw.range;
         if (raw && METRICS.some((m) => m.key === raw.metric)) v.metric = raw.metric;
         if (raw && (raw.who === "all" || raw.who === "others")) v.who = raw.who;
         if (raw && (raw.when === "hour" || raw.when === "weekday")) v.when = raw.when;
@@ -382,13 +383,31 @@ export function openOwnerScreen(dlg: HTMLDialogElement) {
         body.replaceChildren();
         const sm = s.summary;
         const rangeText = RANGES.find(([k]) => k === s.range)![1];
+        const rangeNote = s.range === "all" ? "all time" : "the last " + rangeText.toLowerCase();
 
         if (!s.buckets.length) {
             body.append(el("p", "ou-empty", "No visits have been counted yet. Open the app (with sharing on) and refresh."));
             return;
         }
 
-        body.append(el("p", "ou-alltime", `All time${s.who === "all" ? "" : " (without your own visits)"}: ${count(s.total.people)} people, ${count(s.total.visits)} visits, ${s.total.hours.toFixed(1)} hours` + (s.since ? `, since ${fYear.format(new Date(s.since))}` : "") + "." + (s.installs.mine ? ` ${s.installs.mine} of the installs ${s.installs.mine === 1 ? "is" : "are"} yours.` : " None of the installs are marked as yours yet: opening this screen on a device marks it.")));
+        // ---- the figures that matter, first: for the range chosen (All time at first)
+        const hours = sm.secs / 3600;
+        const perPerson = sm.people ? sm.secs / sm.people : 0;
+        const figs: [string, string, string][] = [
+            ["People", count(sm.people), s.range === "all" && s.since ? "since " + fYear.format(new Date(s.since)) : "in " + rangeNote],
+            ["Hours used", hours >= 10 ? hours.toFixed(0) : hours.toFixed(1), "all people together"],
+            ["Average per person", (perPerson / 3600).toFixed(2) + " h", fmtDuration(perPerson)],
+            ["Median session", fmtDuration(sm.medianSecs), "half of visits are shorter"],
+        ];
+        const top = el("dl", "ou-summary");
+        for (const [label, num, note] of figs) {
+            const f = el("div", "ou-fig");
+            f.append(el("dt", undefined, label), el("dd", "ou-num", num), el("dd", "ou-note", note));
+            top.append(f);
+        }
+        body.append(top);
+        const mineNote = s.installs.mine ? `${s.installs.mine} of the installs ${s.installs.mine === 1 ? "is" : "are"} yours.` : "None of the installs are marked as yours yet: opening this screen on a device marks it.";
+        body.append(el("p", "ou-alltime", (s.who === "all" ? "" : "Without your own visits. ") + mineNote));
 
         const grid = el("div", "ou-cards");
         body.append(grid);
@@ -397,15 +416,14 @@ export function openOwnerScreen(dlg: HTMLDialogElement) {
         // ---- over time: each metric's total for the range is a tab that picks what the line shows
         const time = card("Over time", true);
         time.root.classList.add("hero");
-        time.head.classList.add("ou-sr");
         const totalPlay = s.buckets.reduce((a, b) => a + b.play, 0);
-        const figures: Record<MetricName, [string, string | undefined]> = {
-            people: [count(sm.people), "in the last " + rangeText],
-            newPeople: [count(sm.newPeople), "first time ever"],
-            visits: [count(sm.visits), sm.people ? (sm.visits / sm.people).toFixed(1) + " per person" : undefined],
-            secs: [fmtDuration(sm.secs), "all people together"],
-            play: [fmtDuration(totalPlay), sm.visits ? fmtDuration(sm.avgPlaySecs) + " per visit" : undefined],
-            avg: [fmtDuration(sm.avgSecs), "median " + fmtDuration(sm.medianSecs)],
+        const figures: Record<MetricName, string> = {
+            people: count(sm.people),
+            newPeople: count(sm.newPeople),
+            visits: count(sm.visits),
+            secs: fmtDuration(sm.secs),
+            play: fmtDuration(totalPlay),
+            avg: fmtDuration(sm.avgSecs),
         };
         const tabs = el("div", "ou-metrics");
         tabs.setAttribute("role", "group");
@@ -420,27 +438,19 @@ export function openOwnerScreen(dlg: HTMLDialogElement) {
             const chart = lineChart({
                 values: raw.map((v) => v / u.div),
                 axis: labels.map((l) => l.axis),
-                tips: s.buckets.map((b, i) => [
-                    m.time ? fmtDuration(raw[i]) : whole(raw[i]),
-                    m.label + " · " + labels[i].long,
-                    `${b.people} people, ${b.newPeople} new, ${b.visits} visits`,
-                    `${fmtDuration(b.secs)} in app, ${fmtDuration(b.play)} playing`,
-                ]),
+                tips: s.buckets.map((_, i) => [m.time ? fmtDuration(raw[i]) : whole(raw[i]), labels[i].long]),
                 fmtY: m.time && u.div > 1 ? quarter : oneDecimal, integer: !m.time || u.div === 1, width: inner(time), height: 270, animate: anim,
                 label: `${m.title}${u.name ? ", in " + u.name : ""}, per ${per}, ${rangeText}`,
             });
             const t = table(["When (SGT)", "People", "New", "Visits", "Time in app", "Playing"],
                 [...s.buckets].reverse().map((b, i) => [labels[s.buckets.length - 1 - i].long, String(b.people), String(b.newPeople), String(b.visits), fmtDuration(b.secs), fmtDuration(b.play)]), "scroll");
-            timeChart.replaceChildren(el("p", "ou-note ou-cap", `${m.title}${u.name ? ", in " + u.name : ""}, per ${per}${s.buckets.length < (s.unit === "hour" ? 24 : s.unit === "day" ? (s.range === "7d" ? 7 : 30) : 52) ? " (starting from the first visit)" : ""}`), chart, tableToggle(t));
+            timeChart.replaceChildren(el("p", "ou-note ou-cap", `${m.label}${u.name ? " (" + u.name + ")" : ""} per ${per}`), chart, tableToggle(t));
         };
         for (const m of METRICS) {
             const b = el("button", "ou-stat");
             b.type = "button";
             b.setAttribute("aria-pressed", String(m.key === view.metric));
-            b.append(el("span", "ou-label", m.label), el("span", "ou-num", figures[m.key][0]));
-            if (figures[m.key][1]) {
-                b.append(el("span", "ou-note", figures[m.key][1]));
-            }
+            b.append(el("span", "ou-label", m.label), el("span", "ou-num", figures[m.key]));
             b.onclick = () => {
                 tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
                 b.setAttribute("aria-pressed", "true");
@@ -456,6 +466,8 @@ export function openOwnerScreen(dlg: HTMLDialogElement) {
         redraws.push(drawTime);
         grid.append(time.root);
 
+        grid.append(el("h2", "ou-section", "Details"));
+
         // ---- when people use it
         const when = card("When people use it");
         when.root.classList.add("half");
@@ -467,11 +479,11 @@ export function openOwnerScreen(dlg: HTMLDialogElement) {
             const chart = lineChart({
                 values: data.map((x) => x.visits),
                 axis: hours ? data.map((_, k) => hourName(k)) : WEEKDAYS,
-                tips: data.map((x, i) => [`${x.visits} visits`, hours ? names[i] + " to " + hourName((i + 1) % 24) + " (SGT)" : names[i] + " (SGT)", `${x.people} people, ${fmtDuration(x.secs)} in app`]),
+                tips: data.map((x, i) => [`${x.visits} visits`, hours ? names[i] + " to " + hourName((i + 1) % 24) : names[i]]),
                 fmtY: whole, integer: true, width: inner(when), height: 210, animate: anim,
                 label: `Visits by ${hours ? "hour of the day" : "day of the week"}, Singapore time`,
             });
-            whenChart.replaceChildren(el("p", "ou-note ou-cap", `Visits by ${hours ? "hour of the day" : "day of the week"}, Singapore time, in the last ${rangeText}`), chart,
+            whenChart.replaceChildren(el("p", "ou-note ou-cap", `Visits per ${hours ? "hour of the day" : "day of the week"} (SGT)`), chart,
                 tableToggle(table([hours ? "Hour (SGT)" : "Day", "Visits", "People", "Time in app"], data.map((x, i) => [names[i], String(x.visits), String(x.people), fmtDuration(x.secs)]), "scroll")));
         };
         when.head.append(segmented("Group by", [["hour", "Hour of day"], ["weekday", "Day of week"]] as [WhenName, string][], view.when, (v) => {
@@ -489,7 +501,7 @@ export function openOwnerScreen(dlg: HTMLDialogElement) {
         const lens = card("How long visits last");
         lens.root.classList.add("half");
         const drawLens = () => {
-            lens.body.replaceChildren(el("p", "ou-note ou-cap", "Visits by how long they lasted, in the last " + rangeText), lineChart({
+            lens.body.replaceChildren(el("p", "ou-note ou-cap", "Visits per length"), lineChart({
                 values: s.visitLengths,
                 axis: LENGTHS,
                 tips: s.visitLengths.map((n, i) => [`${n} visits`, LENGTHS[i]]),
@@ -503,20 +515,20 @@ export function openOwnerScreen(dlg: HTMLDialogElement) {
         // ---- coming back, where from, which version: three short lists side by side
         const back = card("How often people came back");
         back.root.classList.add("third");
-        back.body.append(el("p", "ou-note", "Different days each person used it (SGT), in the last " + rangeText), shares(Object.entries(s.frequency)));
+        back.body.append(el("p", "ou-note", "People by days they used it"), shares(Object.entries(s.frequency)));
         grid.append(back.root);
         const dev = card("Installed app or browser");
         dev.root.classList.add("third");
-        dev.body.append(el("p", "ou-note", "Where each person last used it"), shares(Object.entries(s.modes).map(([k, n]): [string, number] => [k === "app" ? "Installed app" : "Browser tab", n])));
+        dev.body.append(el("p", "ou-note", "People by where they last used it"), shares(Object.entries(s.modes).map(([k, n]): [string, number] => [k === "app" ? "Installed app" : "Browser tab", n])));
         grid.append(dev.root);
         const ver = card("Version last used");
         ver.root.classList.add("third");
-        ver.body.append(el("p", "ou-note", "Each person's latest version"), shares(Object.entries(s.versions).sort((a, b) => b[1] - a[1])));
+        ver.body.append(el("p", "ou-note", "People by latest version"), shares(Object.entries(s.versions).sort((a, b) => b[1] - a[1])));
         grid.append(ver.root);
 
         // ---- heaviest users
         const who = card("Heaviest users", true);
-        who.body.append(el("p", "ou-note", "The 15 installs with the most time in the app in this range. A short piece of each install's random number, nothing that names anyone."),
+        who.body.append(el("p", "ou-note", "The 15 installs with the most time in the app. Each is a short piece of a random number; nothing names anyone."),
             table(["Install", "Where", "Visits", "Days", "Time in app", "Playing", "First (in range)", "Last"],
                 s.top.map((t) => [t.who, t.mode === "app" ? "installed app" : "browser", String(t.visits), String(t.days), fmtDuration(t.secs), fmtDuration(t.play), fWhen.format(new Date(t.first)), fWhen.format(new Date(t.last))]), "scroll who"));
         grid.append(who.root);

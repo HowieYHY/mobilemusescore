@@ -2,7 +2,7 @@
 //   POST /ping   the app's anonymous heartbeat (no key: anyone's copy of the app may send it). A copy that also
 //                sends the owner's key marks its install as the owner's own (`own`), so the owner's visits can be
 //                told from everyone else's
-//   GET  /stats?range=24h|7d|30d|1y&who=all|others|mine  the numbers (times in Singapore time), only with `Authorization: Bearer <STATS_KEY>` (the owner's key, a secret
+//   GET  /stats?range=all|24h|7d|30d|1y&who=all|others|mine  the numbers (times in Singapore time), only with `Authorization: Bearer <STATS_KEY>` (the owner's key, a secret
 //                set with `wrangler secret put STATS_KEY`; it is never in the app)
 // Stored: a random install id, a random visit id, version, installed-or-browser, seconds in front and
 // seconds of playing. Not stored: IP address, score names, files, notes.
@@ -75,17 +75,28 @@ function rangeStart(now, r) {
     return current - (r.count - 1) * r.size;
 }
 
+/** "All time": from the bucket holding the first visit to the one holding now, in days up to about four
+ *  months of history and in weeks after that, so the line never has more than ~120 points. */
+function allTimeRange(first, now) {
+    const unit = first === null || now - first <= 120 * DAY ? "day" : "week";
+    const size = unit === "day" ? DAY : WEEK;
+    const index = (t) => (unit === "day" ? Math.floor((t + SGT) / DAY) : Math.floor((t + SGT - 4 * DAY) / WEEK));
+    return { unit, size, count: first === null ? 1 : index(now) - index(first) + 1 };
+}
+
 async function stats(env, rangeName, whoName) {
-    const range = RANGES[rangeName] ? rangeName : "7d";
-    const r = RANGES[range];
+    const range = rangeName === "all" || RANGES[rangeName] ? rangeName : "7d";
     const now = Date.now();
-    const start = rangeStart(now, r);
     // whose visits: an install is the owner's once any of its visits carried the owner's key (so earlier
     // visits from it count as the owner's too)
     const who = whoName === "mine" || whoName === "others" ? whoName : "all";
     const MINE = "id IN (SELECT id FROM sessions WHERE own = 1)";
     const F = who === "mine" ? " AND " + MINE : who === "others" ? " AND NOT " + MINE : "";
     const W = " WHERE 1 = 1" + F; // for the queries that have no WHERE of their own
+    const r = range === "all"
+        ? allTimeRange((await env.DB.prepare("SELECT MIN(started) AS first FROM sessions" + W).all()).results[0]?.first ?? null, now)
+        : RANGES[range];
+    const start = rangeStart(now, r);
     const [per, news, sum, med, freq, vers, modes, all, hod, dow, lens, top, mineN, allN] = await env.DB.batch([
         // per bucket: people, visits, seconds in front, seconds playing
         env.DB.prepare("SELECT CAST((started - ?1) / ?2 AS INTEGER) AS b, COUNT(DISTINCT id) AS people, COUNT(*) AS visits, SUM(secs) AS secs, SUM(play) AS play FROM sessions WHERE started >= ?1" + F + " GROUP BY b").bind(start, r.size),

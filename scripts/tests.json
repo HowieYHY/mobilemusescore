@@ -784,5 +784,9 @@
   ,"embed-pinch-test": {
     "files": [],
     "words": ["embedded && !pinch.zooming", ".embedded .viewer"]
+  },
+  "abrupt-fuzz-test": {
+    "files": [],
+    "words": ["ui.play.onclick", "function followCursor", "function zoomAround"]
   }
 }

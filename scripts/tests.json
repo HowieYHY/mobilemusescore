@@ -102,7 +102,8 @@
     ],
     "known": [
       "bars, zoom and mixer hidden (#mixer)"
-    ]
+    ],
+    "done": "^(\\d+ FAILED|All checks passed)"
   },
   "notes-test": {
     "files": [
@@ -201,7 +202,8 @@
       "Back closes the palette, notes stay on",
       "Back again leaves notes mode",
       "Back closes the mixer"
-    ]
+    ],
+    "done": "^(\\d+ failure\\(s\\)|all phone checks passed)"
   },
   "pageturn-test": {
     "files": [],
@@ -617,7 +619,7 @@
       "enterStep",
       "edit.len",
       "edit.step",
-      "entering("
+      "entering\\("
     ]
   },
   "range-copy-test": {

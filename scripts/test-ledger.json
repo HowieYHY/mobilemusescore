@@ -85,11 +85,11 @@
     "note": "pass a score: the default 'I am move it edited' isn't on this PC"
   },
   "update-restart-test": {
-    "streak": 5,
+    "streak": 6,
     "last": "pass",
-    "commit": "56435f8+changes",
-    "passCommit": "56435f8",
-    "date": "2026-11-12"
+    "commit": "08c8443+changes",
+    "passCommit": "08c8443",
+    "date": "2026-12-05"
   },
   "compare-engines": {
     "streak": 2,
@@ -124,11 +124,11 @@
     "note": "needs 'I am move it edited.mscz' (its layout), not on this PC"
   },
   "continuous-test": {
-    "streak": 4,
+    "streak": 5,
     "last": "pass",
-    "commit": "4f71342+changes",
-    "passCommit": "4f71342",
-    "date": "2026-10-15",
+    "commit": "08c8443+changes",
+    "passCommit": "08c8443",
+    "date": "2026-12-05",
     "note": "passed in sessions before 15 Oct (DEVELOPMENT.md, Tests); rerun when today's changes touch its area"
   },
   "zoom-test": {
@@ -389,11 +389,11 @@
     "date": "2026-11-23"
   },
   "chunk-inflight-test": {
-    "streak": 1,
+    "streak": 2,
     "last": "pass",
-    "commit": "8782bdc+changes",
-    "passCommit": "8782bdc",
-    "date": "2026-11-23",
+    "commit": "08c8443+changes",
+    "passCommit": "08c8443",
+    "date": "2026-12-05",
     "note": "two runs, 23 Nov 2026"
   },
   "voice-double-record-test": {
@@ -404,10 +404,31 @@
     "date": "2026-11-23"
   },
   "usage-test": {
-    "streak": 2,
+    "streak": 4,
     "last": "pass",
-    "commit": "e710d45+changes",
-    "passCommit": "e710d45",
-    "date": "2026-11-25"
+    "commit": "08c8443+changes",
+    "passCommit": "08c8443",
+    "date": "2026-12-05"
+  },
+  "rewind-stylus-test": {
+    "streak": 1,
+    "last": "pass",
+    "commit": "2a0fac6+changes",
+    "passCommit": "2a0fac6",
+    "date": "2026-12-02"
+  },
+  "embed-pinch-test": {
+    "streak": 1,
+    "last": "pass",
+    "commit": "36e43e4+changes",
+    "passCommit": "36e43e4",
+    "date": "2026-12-02"
+  },
+  "chunk-player-test": {
+    "streak": 1,
+    "last": "pass",
+    "commit": "08c8443+changes",
+    "date": "2026-12-05",
+    "passCommit": "08c8443"
   }
 }

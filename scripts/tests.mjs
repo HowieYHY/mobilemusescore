@@ -53,7 +53,12 @@ function reason(name, a, since) {
         return `${f} changed`;
     }
     for (const w of a.words || []) {
-        const re = new RegExp(w, "i");
+        let re;
+        try {
+            re = new RegExp(w, "i");
+        } catch {
+            re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"); // not a valid pattern: the words as typed
+        }
         const line = ch.lines.find((l) => re.test(l));
         if (line) {
             return `a changed line mentions /${w}/: ${line.trim().slice(0, 70)}`;
@@ -105,6 +110,7 @@ if (cmd === "record") {
         // no adb on PATH: the phone tests are skipped
     }
     fs.mkdirSync(path.join(root, "build/regress"), { recursive: true });
+    let anyFailed = false;
     for (const n of names) {
         const a = areas[n];
         if (!a) {
@@ -130,11 +136,22 @@ if (cmd === "record") {
         fs.writeFileSync(path.join(root, "build/regress", n + ".log"), out);
         const fails = out.split("\n").filter((l) => /^\s*FAIL\b/.test(l));
         const unknown = fails.filter((l) => !(a.known || []).some((k) => l.includes(k)));
-        const pass = r.status === 0 || (fails.length > 0 && unknown.length === 0);
+        // A nonzero exit counts as "only its known failures" only if the script ran to its end: it was not
+        // killed or timed out (r.error, r.signal), and it printed its closing line (`done` in tests.json,
+        // a pattern for a line of its output). A crash after a known FAIL line would otherwise pass.
+        const ranToEnd = !r.error && !r.signal && r.status !== null
+            && !!a.done && out.split("\n").some((l) => new RegExp(a.done).test(l.trim()));
+        const pass = r.status === 0 || (ranToEnd && fails.length > 0 && unknown.length === 0);
+        if (!pass) {
+            anyFailed = true;
+        }
         const mins = ((Date.now() - t0) / 60000).toFixed(1);
         execFileSync(process.execPath, [fileURLToPath(import.meta.url), "record", n, pass ? "pass" : "fail"], { cwd: root, stdio: "ignore" });
         console.log(`${pass ? "PASS" : "FAIL"}  ${n} (${mins} min)${fails.length && pass ? `, only its ${fails.length} known failure(s)` : ""}`
-            + (pass ? "" : `: ${(unknown[0] || out.trim().split("\n").slice(-1)[0] || "exit " + r.status).trim().slice(0, 140)}`));
+            + (pass ? "" : `: ${(r.error || r.signal ? `did not finish (${r.error?.code || r.signal})` : unknown[0] || out.trim().split("\n").slice(-1)[0] || "exit " + r.status).toString().trim().slice(0, 140)}`));
+    }
+    if (anyFailed) {
+        process.exitCode = 1; // a failed run is a failed process, for whatever runs this
     }
 } else if (cmd === "which" || cmd === "list") {
     for (const [n, a] of Object.entries(areas)) {

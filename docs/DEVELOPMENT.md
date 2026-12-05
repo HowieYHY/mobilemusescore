@@ -21,7 +21,7 @@ Share → *Add to Home Screen*, then open it once online so it can work offline)
 
 > Composer (Edit mode, voice to notes, New score, More panel) is on branch `composer`, unreleased: see [COMPOSER.md](COMPOSER.md) and HANDOFF.md.
 
-## Current status (version 1.0.37; the paragraphs below are dated where they were written)
+## Current status (version 1.0.38; the paragraphs below are dated where they were written)
 
 ### Reliability fixes from an outside review (5 Dec 2026, in the working tree, not yet released)
 

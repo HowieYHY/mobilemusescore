@@ -790,5 +790,14 @@
   "abrupt-fuzz-test": {
     "files": [],
     "words": ["ui.play.onclick", "function followCursor", "function zoomAround"]
+  },
+  "android-live-test": {
+    "files": [
+      "app/src/engine/chunkplayer.ts",
+      "app/src/render/pagerenderer.ts"
+    ],
+    "words": ["serialOpen", "openScore", "restoreTransform", "tfStack"],
+    "phone": true,
+    "onlyOnChange": true
   }
 }

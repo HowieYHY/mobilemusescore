@@ -61,11 +61,11 @@
     "date": "2026-11-11"
   },
   "csp-test": {
-    "streak": 6,
+    "streak": 7,
     "last": "pass",
-    "commit": "e1fd673+changes",
-    "passCommit": "e1fd673",
-    "date": "2026-11-03",
+    "commit": "ca14c27+changes",
+    "passCommit": "ca14c27",
+    "date": "2026-12-05",
     "note": "needs a built copy: vite preview :4173; WebKit via PLAYWRIGHT_BROWSERS_PATH=D:/ms-playwright"
   },
   "pageturn-test": {
@@ -85,10 +85,10 @@
     "note": "pass a score: the default 'I am move it edited' isn't on this PC"
   },
   "update-restart-test": {
-    "streak": 6,
+    "streak": 7,
     "last": "pass",
-    "commit": "08c8443+changes",
-    "passCommit": "08c8443",
+    "commit": "ca14c27+changes",
+    "passCommit": "ca14c27",
     "date": "2026-12-05"
   },
   "compare-engines": {
@@ -124,10 +124,10 @@
     "note": "needs 'I am move it edited.mscz' (its layout), not on this PC"
   },
   "continuous-test": {
-    "streak": 5,
+    "streak": 6,
     "last": "pass",
-    "commit": "08c8443+changes",
-    "passCommit": "08c8443",
+    "commit": "ca14c27+changes",
+    "passCommit": "ca14c27",
     "date": "2026-12-05",
     "note": "passed in sessions before 15 Oct (DEVELOPMENT.md, Tests); rerun when today's changes touch its area"
   },
@@ -425,10 +425,18 @@
     "date": "2026-12-02"
   },
   "chunk-player-test": {
+    "streak": 2,
+    "last": "pass",
+    "commit": "ca14c27+changes",
+    "date": "2026-12-05",
+    "passCommit": "ca14c27"
+  },
+  "android-live-test": {
     "streak": 1,
     "last": "pass",
-    "commit": "08c8443+changes",
+    "commit": "8830e37+changes",
+    "passCommit": "8830e37",
     "date": "2026-12-05",
-    "passCommit": "08c8443"
+    "note": "1.0.38 live, installed app on the Pixel, 5 Dec 2026"
   }
 }

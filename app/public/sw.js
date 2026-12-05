@@ -41,6 +41,8 @@ self.addEventListener("install", (event) => {
         let lastTold = 0;
         // files that could not be downloaded (the connection dropped, the server said no)
         let missing = 0;
+        // a write failed because the device is out of storage
+        let noRoom = false;
         // one by one (addAll fails as a whole). An update keeps the files that
         // haven't changed (same content hash) instead of downloading the whole
         // app again, so it finishes quickly, before the app is closed.
@@ -63,10 +65,15 @@ self.addEventListener("install", (event) => {
                     }
                 }
             } catch (err) {
-                // a device with no room left keeps what fits, as before: the room comes back when
-                // the older version's copy goes, and the fetch handler fills the gaps then
-                if (!err || err.name !== "QuotaExceededError") {
-                    missing++;
+                // no room for the new copy beside the older one. The reader chose offline first (6 Dec 2026):
+                // an update that can't be stored whole is not installed, so the version that works offline
+                // stays as it is (see below)
+                missing++;
+                if (err && err.name === "QuotaExceededError") {
+                    noRoom = true;
+                    if (self.registration.active) {
+                        break; // nothing more will fit; stop filling the disk
+                    }
                 }
             }
             done += f.size;
@@ -81,7 +88,12 @@ self.addEventListener("install", (event) => {
         // the browser tries again at the next visit, and what was downloaded this time is kept.
         // (A first install has nothing to lose: it goes on, and the fetch handler fills the gaps.)
         if (missing && self.registration.active) {
-            await tellPages({ type: "sw-update-failed", missing });
+            if (noRoom) {
+                // a half-filled copy of the new version would only take room the older one needs to
+                // stay whole, and cannot finish; the page tells the reader and offers a retry
+                await caches.delete(CACHE).catch(() => {});
+            }
+            await tellPages({ type: "sw-update-failed", missing, noRoom });
             throw new Error(`update not installed: ${missing} file(s) could not be downloaded`);
         }
         await self.skipWaiting();
@@ -91,7 +103,8 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
     event.waitUntil((async () => {
         for (const key of await caches.keys()) {
-            if (key !== CACHE && key !== SHARED) {
+            // only PocketScore's own versions: other apps on this address keep their caches
+            if (key !== CACHE && key.startsWith("pocketscore-")) {
                 await caches.delete(key);
             }
         }
@@ -143,7 +156,7 @@ self.addEventListener("fetch", (event) => {
         try {
             const res = await fetch(req);
             if (res.ok && res.type === "basic") {
-                cache.put(key, res.clone());
+                cache.put(key, res.clone()).catch(() => {}); // no room: served from the network instead
             }
             return res;
         } catch (err) {

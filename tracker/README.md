@@ -39,5 +39,7 @@ npx wrangler deploy
 - The key is only a Worker secret. To change it, run `wrangler secret put STATS_KEY` again.
 - The Reso website's frozen copy of PocketScore is built without the address, so it sends nothing.
 - To look at the raw rows: `npx wrangler d1 execute pocketscore-usage --remote --command "SELECT * FROM sessions ORDER BY started DESC LIMIT 20"`.
-- Free-plan limits (D1 and Workers) are far above a few thousand visits a day. Rows are small; delete
-  old ones with `DELETE FROM sessions WHERE started < <ms>` if it ever matters.
+- Free-plan limits (D1 and Workers) are far above a few thousand visits a day, and rows are small. Do not
+  delete old rows: the owner's rule is that updates never reset the counter's data, and old sessions
+  are also the evidence for which devices are the owner's. If size ever matters, take an export first
+  (`npx wrangler d1 export pocketscore-usage --remote --output <file outside the repo>`) and ask the owner.

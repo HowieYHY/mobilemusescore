@@ -21,7 +21,36 @@ Share → *Add to Home Screen*, then open it once online so it can work offline)
 
 > Composer (Edit mode, voice to notes, New score, More panel) is on branch `composer`, unreleased: see [COMPOSER.md](COMPOSER.md) and HANDOFF.md.
 
-## Current status (19 Oct 2026, version 1.0.28)
+## Current status (version 1.0.37; the paragraphs below are dated where they were written)
+
+### Reliability fixes from an outside review (5 Dec 2026, in the working tree, not yet released)
+
+An outside code review was checked against the code; what held was fixed, in small changes:
+
+- **Updates are offline first** (the user's choice, 6 Dec 2026). If the new version can't be stored whole (device
+  out of storage), `sw.js` does not install it: the working version, its notes and drafts stay as they are, the
+  half-filled new cache is deleted to give the room back, and the page says the update needs more storage with a
+  tap-to-retry on the status line (`sw-update-failed` with `noRoom`). Activation deletes only `pocketscore-*`
+  caches. Not tried on a device that is really full (the quota error was not forced).
+- **A restart for an update only happens once the changes are kept**: `writeDraftsNow`, `saveEditDraft` and the
+  restart checkpoint now report whether they were written (`editDraft.put` returns `false` without throwing); if
+  not, the page stays and says so (`restartBlocked` stops the 2-second retry until the reader taps).
+- **One score opens at a time** (`serialOpen`): a second open waits for the first, so the screen and the engine
+  can't end on different scores; a failed open settles `mixLoading`. A worker error now rejects every request
+  waiting on the worker (a score no longer stays "opening" for good).
+- `pagerenderer.ts`: a restore (`R`) brings back the transform of its save (`S`), as Qt does.
+- `chunkplayer.ts`: audio played before a late timer tick is reported as consumed before the queue's position is
+  reset (the engine had believed up to half a second was still queued).
+- `usage.ts`: nothing is counted while sharing is off.
+- `scripts/tests.mjs`: a nonzero exit counts as "only known failures" only if the script wasn't killed or timed out
+  and printed its closing line (`done` in `tests.json`); a failed run sets the exit code; an invalid pattern in
+  `tests.json` no longer throws (`entering(` was one).
+
+Tests run for these: typecheck, `chunk-inflight-test`, `chunk-player-test`, `usage-test`, `update-restart-test`,
+`continuous-test` (one score). Not run: a real full-storage update, phones, iPhone/iPad, `notes-test` and `mobile-test`
+(the notes draft now reports failure; the notes code is otherwise unchanged).
+
+### Earlier status (19 Oct 2026, version 1.0.28)
 
 **Version 1.0: the first release for everyone.** It runs in browsers (Chromium
 and WebKit) and, as the installable web app, on an iPad (A16, iPadOS 26.6.2)
@@ -89,8 +118,8 @@ unchanged and speaks the same messages (`audio`, `consumed`, `underrun`, `flush`
 worker's blocks on the main thread and schedules each as a buffer source back to back on the audio clock
 (integer frame positions, so chunks meet exactly). It keeps the worklet's priming (six blocks, or half the
 queue, at Play and after a flush), counts a gap when everything scheduled has played, and stops every scheduled
-source on a flush. **Default is still the worklet**; `?player=chunk` switches (the playback log notes which in
-a `player` line). Cost: chunks are scheduled from the page's main thread, so a main thread frozen for longer
+source on a flush. **(When first written the worklet was the default; since the 23 Nov decision below the buffer
+player is, and `?player=worklet` switches back.)** The playback log notes which in a `player` line. Cost: chunks are scheduled from the page's main thread, so a main thread frozen for longer
 than the queue (512 ms or more) leaves a gap; the worklet only copied from its own queue.
 
 **Tested:** `chunk-player-test.mjs` (desktop Chromium, both players alternating): sound plays, clock and

@@ -670,10 +670,11 @@ export class Annotations {
 
     private draftDue = false;
     /** Write the draft now if a change is waiting for it (the app is being left). */
-    flush() {
+    /** False when the draft could not be written (the reader is told). */
+    flush(): boolean {
         clearTimeout(this.saveTimer);
         if (!this.draftDue || !this.key) {
-            return;
+            return true;
         }
         this.draftDue = false;
         try {
@@ -684,10 +685,13 @@ export class Annotations {
             }
         } catch (err) {
             this.onError("Your notes could not be kept on this device (storage is full or blocked). Tap Save to try again.");
+            this.draftDue = true; // still owed
+            return false;
         }
+        return true;
     }
 
-    // ------------------------------------------------------------ tools
+// ------------------------------------------------------------ tools
 
     setActive(on: boolean) {
         this.active = on;

@@ -113,7 +113,15 @@ export class ChunkPlayer {
         const sr = this.ctx.sampleRate;
         const now = this.now;
         if (!this.endFrame || this.endFrame < now + Math.floor(START_LEAD * sr * 0.5)) {
-            // nothing queued (the first chunk, after a flush, or after running dry): start a little ahead
+            // nothing queued (the first chunk, after a flush, or after running dry): start a little ahead.
+            // First report what played of the old queue since the last report: the timer may have been late
+            // (a busy main thread), and forgetting it left the engine believing that audio was still waiting.
+            if (this.endFrame) {
+                const played = Math.min(now, this.endFrame) - this.lastAccounted;
+                if (played > 0) {
+                    this.port.postMessage({ type: "consumed", frames: played });
+                }
+            }
             const first = now + Math.ceil(START_LEAD * sr);
             this.endFrame = first;
             this.lastAccounted = first;

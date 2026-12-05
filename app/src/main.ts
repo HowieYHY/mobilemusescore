@@ -3126,8 +3126,22 @@ ui.fileInput.onchange = async () => {
 
 // A score the reader chose (Open score, or shared from another app): asks
 // about unsaved changes first. False when the reader cancelled.
+// One score opens at a time. Opening takes many steps (questions, the engine's load, layout, the mixer's
+// restore) that all change what is shown and what the engine holds, so two running side by side left the
+// screen on one score and the engine on the other. A second open waits for the first to finish, then runs
+// against the state it left. (Outside review, 5 Dec 2026; reproduced with a slowed first load.)
+let openQueue: Promise<unknown> = Promise.resolve();
+function serialOpen<T>(run: () => Promise<T>): Promise<T> {
+    const result = openQueue.then(run);
+    openQueue = result.catch(() => {});
+    return result;
+}
+
 /** `ownKey`: for a score made with New score, the key it keeps for good (see `newScoreKey`). */
-async function openChosen(name: string, data: ArrayBuffer, ownKey?: string): Promise<boolean> {
+function openChosen(name: string, data: ArrayBuffer, ownKey?: string): Promise<boolean> {
+    return serialOpen(() => openChosenNow(name, data, ownKey));
+}
+async function openChosenNow(name: string, data: ArrayBuffer, ownKey?: string): Promise<boolean> {
     if (!isScoreName(name)) {
         notAScore(name); // before any question: a wrong file must cost nothing (bug hunt, finding 10)
         return false;
@@ -3160,7 +3174,7 @@ async function openChosen(name: string, data: ArrayBuffer, ownKey?: string): Pro
         }
         dropChanges = choice === "discard";
     }
-    return openScore(name, data, async () => {
+    return openScoreNow(name, data, async () => {
         if (dropEdits) {
             clearTimeout(edit.draftTimer);
             edit.dirty = false; // a draft being written right now must not come back after the removal
@@ -3222,7 +3236,18 @@ function backToStart(message: string) {
 }
 
 /** Resolves true once the score is open; `onOpened` runs then, while the old score's stores are still in place. */
-async function openScore(name: string, data: ArrayBuffer, onOpened?: () => void | Promise<void>, ownKey?: string): Promise<boolean> {
+function openScore(name: string, data: ArrayBuffer, onOpened?: () => void | Promise<void>, ownKey?: string): Promise<boolean> {
+    return serialOpen(async () => {
+        try {
+            return await openScoreNow(name, data, onOpened, ownKey);
+        } catch (err) {
+            settleMixLoading(false); // a step failed part-way: the sounds must not wait for a restore that won't come
+            throw err;
+        }
+    });
+}
+let settleMixLoading: (restored: boolean) => void = () => {};
+async function openScoreNow(name: string, data: ArrayBuffer, onOpened?: () => void | Promise<void>, ownKey?: string): Promise<boolean> {
     if (!isScoreName(name)) {
         notAScore(name);
         return false;
@@ -3258,10 +3283,19 @@ async function openScore(name: string, data: ArrayBuffer, onOpened?: () => void 
     state.playbackReady = false;
     stutterTold = false;
     // the sounds may report ready at any point from here on: they wait for the restore below
+    settleMixLoading(false); // an earlier open that never finished must not leave anything waiting
     let mixRestoreDone: (restored: boolean) => void = () => {};
-    mixLoading = new Promise((resolve) => (mixRestoreDone = resolve));
+    mixLoading = new Promise((resolve) => (mixRestoreDone = settleMixLoading = resolve));
     const copy = data.slice(0); // to reopen after restarting into an update (the engine takes `data`)
-    const res = await engine.load(name, toLoad);
+    let res: Awaited<ReturnType<typeof engine.load>>;
+    try {
+        res = await engine.load(name, toLoad);
+    } catch (err) {
+        // the engine stopped while loading (its worker failed): the same as a file that can't be read
+        mixRestoreDone(false);
+        backToStart((err as Error)?.message || "Could not open this score.");
+        return false;
+    }
     if (!res.ok || !res.score) {
         mixRestoreDone(false);
         backToStart(res.error || "Could not open this score.");
@@ -3547,7 +3581,9 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
     const isUpdate = !!sw.controller; // an older version is running this page
     // updateViaCache "none": check sw.js itself for updates, not a copy kept by the browser's cache
     // (GitHub Pages lets browsers keep it 10 minutes; Safari then stayed on the old version after 1.0.3)
+    let swReg: ServiceWorkerRegistration | undefined;
     sw.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+        swReg = reg;
         // a home-screen app can stay open for days: look for updates when it comes back
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
@@ -3575,7 +3611,16 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
             // finding 1). The "Downloading…" line must not stay up as if it were still going.
             updateLogged = false;
             playLog.add("update", `not installed: ${e.data.missing} file(s) could not be downloaded`);
-            if (ui.status.textContent?.startsWith("Downloading an update")) {
+            if (e.data.noRoom) {
+                // the device is out of storage: the working version stays, with its notes and drafts, and
+                // the reader can free some room and try again (the reader's choice, 6 Dec 2026)
+                setStatus("PocketScore has an update but your device doesn't have room for it. Everything keeps working as it is. Free up some storage, then tap here to try again.");
+                ui.status.classList.add("action");
+                ui.status.onclick = () => {
+                    setStatus("Looking for the update…", "info", 4000);
+                    swReg?.update().catch(() => {});
+                };
+            } else if (ui.status.textContent?.startsWith("Downloading an update")) {
                 setStatus("The update couldn't finish downloading. PocketScore will try again later.", "info", 6000);
             }
         }
@@ -3612,6 +3657,9 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
 // and mixer changes come back from their silent drafts, as after closing the app.
 let updateReady = false;
 let restarting = false;
+// the last restart was given up because the changes could not be kept first: no more automatic tries
+// (every 2 s) until the reader taps the status line
+let restartBlocked = false;
 let openedScore: { name: string; data: ArrayBuffer; ownKey?: string } | null = null;
 const UPDATE_IDLE_MS = 20000;
 const RESTART_DB = "pocketscore-restart";
@@ -3621,7 +3669,7 @@ function quietForUpdate(): boolean {
         && !document.querySelector("dialog[open]") && !layers.some((close) => close !== leaveFocus);
 }
 async function maybeRestartForUpdate() {
-    if (updateReady && quietForUpdate()
+    if (updateReady && !restartBlocked && quietForUpdate()
         && (document.hidden || performance.now() - lastInputAt >= UPDATE_IDLE_MS)) {
         if (state.score) {
             await restartForUpdate();
@@ -3677,8 +3725,22 @@ async function restartForUpdate() {
     }
     restarting = true;
     if (openedScore && state.score) {
-        writeDraftsNow(); // unsaved notes and mixer changes: their drafts now, not when their timers come
-        await saveEditDraft().catch(() => {}); // and the edits, before the page goes (bug hunt, finding 13)
+        // unsaved notes and mixer changes: their drafts now, not when their timers come; and the edits,
+        // before the page goes (bug hunt, finding 13). Each says whether it was kept: a write that failed
+        // (storage full) must not be followed by a reload, which would lose what it failed to keep.
+        const draftsKept = writeDraftsNow();
+        const editsKept = await saveEditDraft().catch(() => false);
+        if (!draftsKept || !editsKept) {
+            restarting = false;
+            restartBlocked = true;
+            setStatus("PocketScore has been updated, but your changes can't be kept safely first (storage may be full). Save your score, then tap here to restart.", "error");
+            ui.status.classList.add("action");
+            ui.status.onclick = () => {
+                restartBlocked = false;
+                void restartForUpdate();
+            };
+            return;
+        }
         const keep: RestartState = {
             at: Date.now(),
             name: openedScore.name,
@@ -3695,7 +3757,18 @@ async function restartForUpdate() {
             focus: state.focus,
             ownKey: openedScore.ownKey,
         };
-        await restartStore(true, (s) => s.put(keep, "score"));
+        // the store answers with the key when the write went through, and with nothing when it failed
+        if (await restartStore(true, (s) => s.put(keep, "score")) !== "score") {
+            restarting = false;
+            restartBlocked = true;
+            setStatus("PocketScore has been updated, but your open score can't be kept for the restart (storage may be full). Save your score, then tap here to restart.", "error");
+            ui.status.classList.add("action");
+            ui.status.onclick = () => {
+                restartBlocked = false;
+                void restartForUpdate();
+            };
+            return;
+        }
     }
     if (!document.hidden) {
         setStatus("Updating PocketScore…");
@@ -4510,17 +4583,22 @@ async function runEdit(change: () => Promise<EditResult>, kind: "edit" | "undo" 
 
 // The silent draft: the edited score, kept shortly after each change (and when the page is hidden), so
 // closing the app or the tab loses nothing. Offered back the next time the same score is opened.
-async function saveEditDraft() {
+/** True when there was nothing to keep or it was kept; false when the engine or the storage failed. */
+async function saveEditDraft(): Promise<boolean> {
     clearTimeout(edit.draftTimer);
     if (embedded || !edit.dirty || !state.scoreKey) {
-        return;
+        return true;
     }
     const key = state.scoreKey;
     const r = await engine.saveCopy();
-    if (r.ok && r.data && edit.dirty && key === state.scoreKey) {
-        const name = (openedScore?.name ?? "score.mscz").replace(/\.mscx$/i, ".mscz"); // what is stored is always a .mscz
-        await editDraft.put(key, { name, data: r.data, at: Date.now(), key, fresh: edit.fresh });
+    if (!(r.ok && r.data)) {
+        return false;
     }
+    if (edit.dirty && key === state.scoreKey) {
+        const name = (openedScore?.name ?? "score.mscz").replace(/\.mscx$/i, ".mscz"); // what is stored is always a .mscz
+        return await editDraft.put(key, { name, data: r.data, at: Date.now(), key, fresh: edit.fresh });
+    }
+    return true; // the edits were saved or undone while the copy was made
 }
 function scheduleEditDraft() {
     clearTimeout(edit.draftTimer);
@@ -4528,12 +4606,14 @@ function scheduleEditDraft() {
 }
 // Leaving the app: every draft is written now, not when its timer comes (a phone may freeze or close
 // the app from here; bug hunt, finding 18)
-function writeDraftsNow() {
-    notes.flush();
+function writeDraftsNow(): boolean {
+    const notesKept = notes.flush();
+    let mixKept = true;
     if (mix.store) {
         clearTimeout(draftTimer);
-        mix.store.setDraft(mix.dirty ? currentMix() : null);
+        mixKept = mix.store.setDraft(mix.dirty ? currentMix() : null);
     }
+    return notesKept && mixKept;
 }
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) {

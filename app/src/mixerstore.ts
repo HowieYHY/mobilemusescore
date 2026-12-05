@@ -105,9 +105,8 @@ export class MixStore {
         return this.keep ? read(DRAFT + this.scoreKey) : null;
     }
 
-    setDraft(m: Mix | null) {
-        if (this.keep) {
-            write(DRAFT + this.scoreKey, m);
-        }
+    /** False when the write failed (storage full or blocked). */
+    setDraft(m: Mix | null): boolean {
+        return !this.keep || write(DRAFT + this.scoreKey, m);
     }
 }

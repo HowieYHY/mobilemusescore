@@ -112,6 +112,9 @@ export function pageDrawer(ctx: CanvasRenderingContext2D, ops: Op[], scale: numb
     let st: DrawState = { pen: { color: "#000", width: 0, cap: "butt", join: "miter", dash: [] }, brush: null, font: "10px serif", size: 10 };
     const stack: DrawState[] = [];
     let tf = [1, 0, 0, 1, 0, 0];
+    // the transform as it was at each save: a restore brings it back, as Qt's painter does (the engine's
+    // recorder sends no new "T" after a restore)
+    const tfStack: number[][] = [];
     const ox = part?.x ?? 0;
     const oy = part?.y ?? 0;
 
@@ -207,10 +210,12 @@ export function pageDrawer(ctx: CanvasRenderingContext2D, ops: Op[], scale: numb
         }
         case "S":
             stack.push({ ...st, pen: st.pen && { ...st.pen } });
+            tfStack.push(tf);
             ctx.save();
             break;
         case "R":
             st = stack.pop() || st;
+            tf = tfStack.pop() || tf;
             ctx.restore();
             applyTransform();
             break;

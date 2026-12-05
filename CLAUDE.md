@@ -106,11 +106,26 @@ build, tests, status) before working here.
 - Publish with `npm run build` in `app/` then `bash scripts/deploy-pages.sh`; bump `app/package.json`'s
   version for each release (shown on the start screen and in the mixer's playback check).
 
+- **Updates are offline first** (the user, 6 Dec 2026). If an update can't be stored completely (device out
+  of storage), keep the current working version, say the update needs more storage, offer a retry, and
+  leave notes and drafts untouched. Never activate a half-stored version. A reload for an update happens only
+  after the drafts and the restart checkpoint were actually written (check the results, not just "no error").
+- **Score opens are serialized** (`serialOpen` in `main.ts`): any new way of opening a score goes through it.
 - **Demos are filmed as MP4**, not GIF (the user, 3 Nov 2026): record a Playwright run with `recordVideo`
   (a ring where each tap lands) and convert with ffmpeg; `scripts/voice-edit-test.mjs` with `VIDEO=dir` does it.
   The Claude-in-Chrome tool can only make GIFs.
 
 ## Lessons learnt
+
+- **A test run with no server up is not a failing test, and the runner recorded it as one** (5 Dec 2026): four
+  tests that need the dev server (:5180) or the built copy (:4173) were run without them, `tests.mjs run`
+  recorded four "fail"s, and their settled streaks were reset until corrected by hand. Rule: before
+  `tests.mjs run`, start the servers the tests name (`npx vite --port 5180 --host 127.0.0.1`; build, then
+  `npx vite preview --host 127.0.0.1 --port 4173`) and check both answer; after a mis-recorded run, put the
+  streaks back. A known-failure pass also needs the script's closing line (`done` in `tests.json`).
+- **A write that "didn't throw" may still have failed.** `editDraft.put` returns `false`, `restartStore`
+  resolves with nothing, and a full device fails a cache write quietly; the restart reloaded anyway, and the
+  service worker treated a full disk as "fine". Rule: check what a storage call returns, and decide from it.
 
 - **A test that waits for "done" doesn't prove the control did anything.** Previous/Next in Edit mode never
   moved the selection (the engine wanted `select-next-chord`, the app sent `next-chord`), and `edit-test`

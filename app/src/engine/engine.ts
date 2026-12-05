@@ -67,7 +67,16 @@ export class Engine {
         this.base = new URL(base, location.href).href;
         this.worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module" });
         this.worker.onmessage = (e: MessageEvent<WorkerReply>) => this.onWorkerMessage(e.data);
-        this.worker.onerror = (e) => this.emit("error", { message: e.message });
+        this.worker.onerror = (e) => {
+            // whatever was waiting for the worker will not get its answer: settle it, or a score would
+            // stay "opening" and a page blank for good
+            const waiting = [...this.pending.values()];
+            this.pending.clear();
+            for (const p of waiting) {
+                p.reject(new Error("The score engine stopped (" + (e.message || "unknown error") + "). Reload PocketScore."));
+            }
+            this.emit("error", { message: e.message });
+        };
 
         const channel = new MessageChannel();
         this.rpcForAudio = channel.port2;

@@ -85,7 +85,8 @@ export function startUsage(hooks: UsageHooks): () => void {
     // `count`: the page was in front since the last step (also true as it goes away)
     function tick(count = document.visibilityState === "visible") {
         const now = Date.now();
-        if (count) {
+        // sharing off: nothing is counted, so turning it on later sends only the time after that
+        if (count && hooks.enabled()) {
             const dt = Math.min((now - last) / 1000, TICK_MS / 500); // a frozen page doesn't count the gap
             secs += dt;
             if (hooks.playing()) {

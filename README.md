@@ -60,7 +60,10 @@ No app store needed.
   switch away, or after 20 seconds without a touch while the music is stopped. It never restarts
   while music plays or while the mixer, speed, loop or notes are open. Your score comes back where
   you were (page, view, zoom, speed and loop), with unsaved changes kept. The version number is on
-  the start screen.
+  the start screen. An update needs room for a second copy of the app (about 80 MB) while it
+  downloads. If your device is too full, PocketScore keeps the version you have, which keeps working
+  offline with your notes and settings untouched, and says the update needs more storage. Free some
+  space, then tap that message to try again.
 - **On a version older than 1.0.8?** Those don't update while a score is open. Once, with internet,
   close PocketScore completely (swipe it away in your recent apps, or close the browser tab) and open
   it again. If the start screen still shows the old number, wait a moment and do it once more. After

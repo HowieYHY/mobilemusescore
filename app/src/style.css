@@ -1600,3 +1600,24 @@ body:has(#empty:not([hidden])) #focus-toggle { display: none; }
 .ou-track { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .ou-fill { display: block; height: 100%; background: var(--ou-accent); border-radius: 4px; }
 .ou-n { color: var(--ou-ink-2); white-space: nowrap; }
+
+/* A PDF: no music, so no playing controls; the bottom bar holds the page buttons instead */
+.pdf-nav { display: none; }
+body.pdf .transport { justify-content: center; }
+body.pdf .transport > :not(.pdf-nav) { display: none; }
+body.pdf .pdf-nav { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.pdf-nav span { min-width: 120px; text-align: center; font-variant-numeric: tabular-nums; }
+.focus body.pdf .transport { display: none; }
+@media (max-width: 520px) {
+  body.pdf .transport { display: flex; padding-top: 10px; }
+}
+
+/* What's new: a list that scrolls inside the box, so a long one never pushes the button off the screen */
+.news { width: min(460px, calc(100vw - 32px)); }
+.news-body { max-height: min(60vh, 460px); overflow-y: auto; margin: 0 -8px 16px; padding: 0 8px; overscroll-behavior: contain; }
+.news-body h3 { margin: 14px 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+.news-body h3:first-child { margin-top: 0; }
+.news-body ul { list-style: none; margin: 0; padding: 0; }
+.news-body li { padding: 9px 0; border-top: 1px solid rgba(16, 24, 36, 0.1); font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.news-body li:first-child { border-top: 0; }
+.news-body li strong { display: block; color: var(--ink); margin-bottom: 2px; }

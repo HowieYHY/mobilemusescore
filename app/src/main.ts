@@ -5,6 +5,8 @@ import { CLICK_HZ, CLICK_SECS, SAMPLE_RATE, decodeTo16k, findNotes, removeClicks
 import * as firstTime from "./firsttime";
 import { Engine } from "./engine/engine";
 import type { CursorInfo, EditSelection, EditResult, PracticeInfo, ScoreInfo, SoundList, SoundNode, TrackInfo, ViewMode } from "./engine/protocol";
+import * as whatsNew from "./whatsnew";
+import { PdfFile, PdfError, type PdfDrawing } from "./pdfview";
 import { CSS_PX_PER_INCH, UNITS_PER_INCH, ensureFonts, ensureImages, pageDrawer, forgetImages } from "./render/pagerenderer";
 import { Annotations, COLORS, MORE_COLORS, type ScoreAnchors, type Tool } from "./annotations";
 import { MixStore, mixOf, sameMix, slot, type Mix } from "./mixerstore";
@@ -144,6 +146,7 @@ const ICON_PAUSE = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden=
 
 const state = {
     score: null as ScoreInfo | null,
+    pdf: null as PdfFile | null, // a PDF is open: `score` then only holds its pages' sizes (see openPdfNow)
     zoom: 1,
     pageOps: new Map<number, any[]>(),
     pageEls: [] as HTMLDivElement[],
@@ -429,6 +432,10 @@ function clearPages(keep = new Set<HTMLCanvasElement>()) {
     state.rendered.clear();
     tiles.clear();
     jobs.clear();
+    for (const d of pdfDrawings.values()) {
+        d.drawing.cancel();
+    }
+    pdfDrawings.clear();
 }
 
 // standIns: the pages' current drawings, shown stretched while each tile is
@@ -538,6 +545,7 @@ function releaseTile(key: string) {
         return;
     }
     state.rendered.delete(key);
+    cancelPdfTile(key);
     const job = jobs.get(key);
     if (job) {
         jobs.delete(key);
@@ -610,6 +618,10 @@ async function renderTile(key: string) {
             }
         }, 1500);
     };
+    if (state.pdf) {
+        renderPdfTile(key, tile, gen, still, later);
+        return;
+    }
     const ops = await pageOps(tile.page, gen).catch(() => null);
     if (!ops || !still()) {
         if (!ops && still()) {
@@ -648,6 +660,59 @@ async function renderTile(key: string) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         jobs.set(key, { gen, tile, canvas, draw: pageDrawer(ctx, ops, s, tile.whole ? undefined : tile) });
         void drawJobs();
+        return;
+    }
+    later();
+}
+
+// A PDF's tiles are drawn by pdf.js (it does its own work in a worker, so no pieces are needed here).
+// A page's units are the engraving ones: UNITS_PER_INCH to the inch, as for a score, so zoom, tiles and
+// notes work the same on both.
+const pdfDrawings = new Map<string, { drawing: PdfDrawing; canvas: HTMLCanvasElement }>();
+function cancelPdfTile(key: string) {
+    const d = pdfDrawings.get(key);
+    if (d) {
+        pdfDrawings.delete(key);
+        d.drawing.cancel();
+        freeCanvas(d.canvas);
+    }
+}
+function renderPdfTile(key: string, tile: Tile, gen: number, still: () => boolean, later: () => void) {
+    const pdf = state.pdf!;
+    const scale = pageScale(); // canvas pixels per unit
+    // A device short of canvas memory refuses the canvas (iPad Safari): smaller, then again later
+    for (const s of [scale, scale, scale / 2, scale / 4]) {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(tile.w * s);
+        canvas.height = Math.ceil(tile.h * s);
+        if (!canvas.getContext("2d")) {
+            freeCanvas(canvas);
+            ui.pages.querySelectorAll<HTMLCanvasElement>("canvas.stale").forEach((c) => distanceFromView(c) > 0 && freeCanvas(c));
+            continue;
+        }
+        const perPoint = s * UNITS_PER_INCH / 72;
+        const drawing = pdf.draw(tile.page, canvas, perPoint, tile.x * s, tile.y * s);
+        pdfDrawings.set(key, { drawing, canvas });
+        drawing.done.then((finished) => {
+            if (pdfDrawings.get(key)?.drawing !== drawing) {
+                return; // cancelled, and its canvas freed with it
+            }
+            pdfDrawings.delete(key);
+            if (!finished || gen !== renderGeneration || tiles.get(key) !== tile || !still()) {
+                freeCanvas(canvas);
+                return;
+            }
+            freeCanvas(tile.el.querySelector("canvas"));
+            tile.el.prepend(canvas);
+            dropCoveredStandIns(tile.page);
+        }, (err) => {
+            console.warn("pdf tile", key, "could not be drawn:", err);
+            if (pdfDrawings.get(key)?.drawing === drawing) {
+                pdfDrawings.delete(key);
+            }
+            freeCanvas(canvas);
+            later();
+        });
         return;
     }
     later();
@@ -1011,6 +1076,9 @@ const HOLD_MS = 450;
         if (edit.on) {
             void (e.shiftKey && edit.sel ? editExtendAt(tap) : editSelectAt(tap));
             return;
+        }
+        if (state.pdf) {
+            return; // a PDF has no music to play from
         }
         const audioReady = engine.audioRunning && state.playbackReady;
         if (!audioReady && !state.playing) {
@@ -2798,6 +2866,32 @@ const unavailable: Partial<Record<keyof Settings, boolean>> = {
     shareUsage: !USAGE_URL, // a copy with no counter built in sends nothing
 };
 $("send-report").onclick = () => void sendReport("Settings");
+
+// What's new (whatsnew.ts): once after an update, when nothing else is going on; and from Settings
+{
+    const dialog = $<HTMLDialogElement>("news");
+    $("news-done").onclick = () => dialog.close();
+    const idle = () => !state.playing && !notes.active && !edit.on && !tour.open && !ui.ask.open && !dialog.open
+        && !layers.length && !document.hidden && !focusStarting && !document.querySelector("dialog[open]");
+    $("news-open").onclick = () => {
+        closeLayer(closeSettings); // the list is read over the score, not over the panel
+        void whatsNew.show(dialog, whatsNew.everything(__APP_VERSION__));
+    };
+    const groups = whatsNew.pending(__APP_VERSION__, embedded);
+    if (groups) {
+        let tries = 0;
+        const timer = window.setInterval(() => {
+            if (++tries > 300) {
+                clearInterval(timer); // not now; next visit
+            } else if (idle()) {
+                clearInterval(timer);
+                // marked once shown: reading it is up to the reader, and it must not come back every visit
+                whatsNew.markSeen(__APP_VERSION__);
+                void whatsNew.show(dialog, groups);
+            }
+        }, 2000);
+    }
+}
 const settingInputs = [...ui.settings.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-set]")];
 
 function showSettings() {
@@ -3142,7 +3236,7 @@ function openChosen(name: string, data: ArrayBuffer, ownKey?: string): Promise<b
     return serialOpen(() => openChosenNow(name, data, ownKey));
 }
 async function openChosenNow(name: string, data: ArrayBuffer, ownKey?: string): Promise<boolean> {
-    if (!isScoreName(name)) {
+    if (!isScoreName(name) && !isPdfName(name)) {
         notAScore(name); // before any question: a wrong file must cost nothing (bug hunt, finding 10)
         return false;
     }
@@ -3187,8 +3281,9 @@ async function openChosenNow(name: string, data: ArrayBuffer, ownKey?: string): 
 }
 
 const isScoreName = (name: string) => /\.(mscz|mscx)$/i.test(name);
+const isPdfName = (name: string) => /\.pdf$/i.test(name);
 function notAScore(name: string) {
-    setStatus(`"${name}" is not a MuseScore file. Choose a .mscz file.`, "error");
+    setStatus(`"${name}" is not a MuseScore or PDF file. Choose a .mscz or .pdf file.`, "error");
     statusStays = true;
 }
 
@@ -3197,6 +3292,7 @@ function notAScore(name: string) {
 // the old one stayed on screen before, with Play, the mixer and editing dead (bug hunt, finding 9).
 // Unsaved notes, mixer changes and edits of the old score keep their drafts and come back with it.
 function backToStart(message: string) {
+    leavePdf();
     while (layers.length) {
         closeLayer(layers[layers.length - 1]);
     }
@@ -3235,6 +3331,138 @@ function backToStart(message: string) {
     statusStays = true;
 }
 
+// A PDF opens as a score with no music: `state.score` holds its pages' sizes (in the engine's units, so the
+// pages, zoom, page-turn views and notes work unchanged) and `state.pdf` draws them. Play, the mixer, speed,
+// loop and Edit are off. Nothing of the open score is touched until the PDF has been read.
+async function openPdfNow(name: string, data: ArrayBuffer, onOpened?: () => void | Promise<void>): Promise<boolean> {
+    const key = await scoreKey(name, data);
+    setStatus(`Opening ${name}…`);
+    let file: PdfFile;
+    try {
+        file = await PdfFile.open(data);
+    } catch (err) {
+        setStatus(err instanceof PdfError ? err.message : `Could not open "${name}" as a PDF.`, "error");
+        statusStays = true;
+        return false;
+    }
+    await onOpened?.();
+    leavePdf();
+    state.pdf = file;
+    if (!ui.sounds.hidden) {
+        closeLayer(closeSounds);
+    }
+    pendingPlay = false;
+    pendingPreview = null;
+    state.playbackReady = false;
+    settleMixLoading(false);
+    forgetImages();
+    clearTimeout(draftTimer);
+    Object.assign(mix, { store: null, score: null, saved: null, dirty: false, pendingSounds: {} });
+    state.pageOps.clear();
+    state.scoreKey = key;
+    scoreAnchors = null;
+    openedScore = { name, data: data.slice(0) };
+    const units = UNITS_PER_INCH / 72;
+    state.score = {
+        title: name.replace(/\.pdf$/i, ""), composer: "", mscVersion: 0, createdWith: "", duration: 0, spatium: 100,
+        pages: file.pages.map((p) => ({ w: p.w * units, h: p.h * units })), hasAudioSettings: false, tracks: [],
+    } as ScoreInfo;
+    state.duration = 0;
+    state.position = 0;
+    state.tracks = [];
+    lastCursor = null;
+    timeline = [];
+    barStarts = [];
+    document.body.classList.add("pdf");
+    for (const o of ui.viewMode.options) {
+        o.disabled = o.value.startsWith("continuous"); // the music's own reflow: nothing to do for fixed pages
+    }
+    ui.title.textContent = state.score.title;
+    $("open-label").classList.remove("primary");
+    ui.empty.hidden = true;
+    ui.goto.hidden = true;
+    ui.section.hidden = true;
+    for (const el of [ui.play, ui.speedOpen, ui.loopOpen, ui.rewind, ui.seek, ui.mixerToggle, ui.editToggle]) {
+        el.disabled = true;
+    }
+    ui.viewMode.disabled = false;
+    ui.notesToggle.disabled = false;
+    showPractice({ speed: 1, duration: 0, loop: false });
+    ui.duration.textContent = fmt(0);
+    ui.time.textContent = "0:00";
+    ui.seek.value = "0";
+    cursorEl?.remove();
+    state.zoom = fitWidthZoom();
+    renderGeneration++;
+    setNotesActive(false);
+    resetEdit();
+    notes.open(key, "pdf");
+    const startView = turnView(settings.startView) ? settings.startView : "page";
+    ui.viewMode.value = startView;
+    shownView = "page";
+    buildPages();
+    ui.viewer.scrollTop = 0;
+    ui.viewer.scrollLeft = 0;
+    if (startView !== "page") {
+        await changeView();
+    }
+    updateSaveState();
+    setStatus(notes.restoredDraft ? "Your unsaved notes are back." : "", "info", notes.restoredDraft ? 5000 : 0);
+    firstTime.markSeen("opened");
+    return true;
+}
+
+// A PDF's page buttons (the bottom bar): the page in view, and a step to the next or the one before
+{
+    const label = $("pdf-page");
+    const current = () => (pageTurn() ? turnedTo() : pageInView());
+    const show = () => {
+        if (state.pdf) {
+            label.textContent = pageTurn() ? turnLabel() : `Page ${current() + 1} of ${state.pageEls.length}`;
+        }
+    };
+    let queued = false;
+    ui.viewer.addEventListener("scroll", () => {
+        if (state.pdf && !queued) {
+            queued = true;
+            requestAnimationFrame(() => {
+                queued = false;
+                show();
+            });
+        }
+    }, { passive: true });
+    new ResizeObserver(show).observe(ui.pages);
+    const go = (dir: number) => {
+        const last = state.pageEls.length - 1;
+        if (pageTurn()) {
+            turnTo(turnFrom(turnedTo(), dir));
+        } else {
+            const to = Math.max(0, Math.min(last, current() + dir));
+            state.pageEls[to]?.scrollIntoView({ block: "start", behavior: "smooth" });
+        }
+    };
+    $("pdf-prev").onclick = () => go(-1);
+    $("pdf-next").onclick = () => go(1);
+}
+
+/** Back to a score's own controls (another score opens, or the open file could not be read). */
+function leavePdf() {
+    if (!state.pdf) {
+        return;
+    }
+    for (const d of pdfDrawings.values()) {
+        d.drawing.cancel();
+        freeCanvas(d.canvas);
+    }
+    pdfDrawings.clear();
+    state.pdf.destroy();
+    state.pdf = null;
+    document.body.classList.remove("pdf");
+    for (const o of ui.viewMode.options) {
+        o.disabled = false;
+    }
+}
+
 /** Resolves true once the score is open; `onOpened` runs then, while the old score's stores are still in place. */
 function openScore(name: string, data: ArrayBuffer, onOpened?: () => void | Promise<void>, ownKey?: string): Promise<boolean> {
     return serialOpen(async () => {
@@ -3248,6 +3476,9 @@ function openScore(name: string, data: ArrayBuffer, onOpened?: () => void | Prom
 }
 let settleMixLoading: (restored: boolean) => void = () => {};
 async function openScoreNow(name: string, data: ArrayBuffer, onOpened?: () => void | Promise<void>, ownKey?: string): Promise<boolean> {
+    if (isPdfName(name)) {
+        return openPdfNow(name, data, onOpened);
+    }
     if (!isScoreName(name)) {
         notAScore(name);
         return false;
@@ -3302,6 +3533,7 @@ async function openScoreNow(name: string, data: ArrayBuffer, onOpened?: () => vo
         return false;
     }
     await onOpened?.();
+    leavePdf();
     forgetImages(); // the last score's pictures
     clearTimeout(draftTimer);
     Object.assign(mix, { store: null, score: null, saved: null, dirty: false, pendingSounds: {} });
@@ -3399,9 +3631,11 @@ async function changeView() {
         focusing = enterFocus();
     }
     setStatus("Laying out…");
-    state.score = await engine.setViewMode(engineMode(view));
-    notes.setMode(engineMode(view)); // notes belong to the layout they were written on
-    await loadTimeline();
+    if (!state.pdf) { // a PDF's pages stay as they are in every view
+        state.score = await engine.setViewMode(engineMode(view));
+        notes.setMode(engineMode(view)); // notes belong to the layout they were written on
+        await loadTimeline();
+    }
     // before fitting: the message above the score takes height, and when it goes within the same
     // frame nothing reports the screen growing back (the page stayed fitted to the shorter screen)
     setStatus("");
@@ -5416,10 +5650,10 @@ function tourSteps(): TourStep[] {
     const tipStep: TourStep = { target: el("tip-heart"), title: "Leave a tip", text: "PocketScore is free. If it helps you, tap the heart to leave a tip by PayNow or card. Tips pay UI designers and, in future, the App Store and Google Play fees." };
     if (!state.score) {
         return [
-            { target: el("open-label"), title: "Open a score", text: "Choose a MuseScore file (.mscz) on this device. On iPhone and iPad, save your scores to the Files app first. On Android you can also share a score to PocketScore from the Files app." },
+            { target: el("open-label"), title: "Open a score", text: "Choose a MuseScore file (.mscz) or a PDF on this device. A PDF opens to read and write on (no sound). On iPhone and iPad, save your scores to the Files app first. On Android you can also share a score to PocketScore from the Files app." },
             ...(ui.installRow.hidden ? [] : [{ target: el("install-row"), title: "Install PocketScore", text: "Add it to your home screen or app list, so it opens like an app and works offline." }]),
             ...($("install-ios").hidden ? [] : [{ target: el("install-ios"), title: "Install PocketScore", text: installSteps + " It opens like an app and works offline." }]),
-            { target: el("settings-open"), also: () => [$("help")], title: "Settings and help", text: "The gear has Settings, such as keeping the music playing when you leave the app, a sound delay for Bluetooth earbuds, whether to share anonymous usage counts, and a playback report to send if the music stutters. Once a score is open, tap ? again to see how to play it, practise your part and write on it." },
+            { target: el("settings-open"), also: () => [$("help")], title: "Settings and help", text: "The gear has Settings, such as keeping the music playing when you leave the app, a sound delay for Bluetooth earbuds, whether to share anonymous usage counts, and a playback report to send if the music stutters, and What's new, the list shown after an update. Once a score is open, tap ? again to see how to play it, practise your part and write on it." },
             tipStep,
         ];
     }
@@ -5433,7 +5667,7 @@ function tourSteps(): TourStep[] {
         ...(!composer ? [] : [{ target: el("edit-toggle"), title: "Change the notes", text: "Edit lets you change the music itself. Tap a note or rest, then move it up or down, change its length, or delete it. On a rest, pick a length and tap letters C to B one after another: each note goes in after the last. Hold your finger on a second note to select everything up to it, then Copy, Cut, Paste or move it. The three dots (More) hold sharps and flats, ties, triplets, voices, marks, slurs and hairpins, chords, dynamics, words and lyrics, key and time, bars and lines, the microphone that turns a tune you sing into notes (a metronome beeps the beat while you record), and New score. Undo and Redo are at the top right. Save a copy makes a new .mscz file: it never replaces the one you opened." }]),
         { target: el("notes-toggle"), also: () => [el("save")()], title: "Your notes", text: "Write on the score with a pen, highlighter or text boxes, using a finger or a stylus. Save keeps your notes and mixer changes for this score on this device, not in the file. If you forget, PocketScore asks before you open another score." },
         { target: el("view-mode"), title: "Views", text: "Page view scrolls through the pages. Page by page shows one whole page at a time: swipe left or right to turn it, and zoom in to read closer. Two pages shows two side by side with the device on its side, and hides the controls (tap off the music to bring them back); each swipe slides along one page, so the right page becomes the left (Settings can make a swipe turn both). Continuous lays the music out in one long line." },
-        { target: el("focus-toggle"), also: () => [el("settings-open")(), el("help")()], title: "Focus, settings and help", text: "Focus (the first icon) hides everything but the music and a play button; tap off the staves to bring the controls back. The gear has Settings, such as keeping the music playing when you leave the app, a sound delay for Bluetooth earbuds, whether to share anonymous usage counts, and a playback report to send if the music stutters. ? shows this tour again." },
+        { target: el("focus-toggle"), also: () => [el("settings-open")(), el("help")()], title: "Focus, settings and help", text: "Focus (the first icon) hides everything but the music and a play button; tap off the staves to bring the controls back. The gear has Settings, such as keeping the music playing when you leave the app, a sound delay for Bluetooth earbuds, whether to share anonymous usage counts, and a playback report to send if the music stutters, and What's new, the list shown after an update. ? shows this tour again." },
         tipStep,
     ];
 }

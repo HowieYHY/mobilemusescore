@@ -781,23 +781,66 @@
   },
   "rewind-stylus-test": {
     "files": [],
-    "words": ["touchType", "ui.rewind.onclick", "fingerTapIsFree"]
-  }
-  ,"embed-pinch-test": {
+    "words": [
+      "touchType",
+      "ui.rewind.onclick",
+      "fingerTapIsFree"
+    ]
+  },
+  "embed-pinch-test": {
     "files": [],
-    "words": ["embedded && !pinch.zooming", ".embedded .viewer"]
+    "words": [
+      "embedded && !pinch.zooming",
+      ".embedded .viewer"
+    ]
   },
   "abrupt-fuzz-test": {
     "files": [],
-    "words": ["ui.play.onclick", "function followCursor", "function zoomAround"]
+    "words": [
+      "ui.play.onclick",
+      "function followCursor",
+      "function zoomAround"
+    ]
   },
   "android-live-test": {
     "files": [
       "app/src/engine/chunkplayer.ts",
       "app/src/render/pagerenderer.ts"
     ],
-    "words": ["serialOpen", "openScore", "restoreTransform", "tfStack"],
+    "words": [
+      "serialOpen",
+      "openScore",
+      "restoreTransform",
+      "tfStack"
+    ],
     "phone": true,
     "onlyOnChange": true
+  },
+  "pdf-test": {
+    "files": [
+      "app/src/pdfview.ts",
+      "scripts/copy-pdfjs.mjs"
+    ],
+    "words": [
+      "state\\.pdf",
+      "openPdfNow",
+      "leavePdf",
+      "renderPdfTile",
+      "pdfDrawings",
+      "isPdfName",
+      "pdf-nav",
+      "body\\.pdf"
+    ]
+  },
+  "whatsnew-test": {
+    "files": [
+      "app/src/whatsnew.ts"
+    ],
+    "words": [
+      "whatsNew",
+      "news-open",
+      "pocketscore\\.whatsnew",
+      "FEATURES"
+    ]
   }
 }

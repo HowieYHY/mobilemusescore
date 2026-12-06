@@ -1,0 +1,129 @@
+// "What's new" after an update (app/src/whatsnew.ts): nobody new is bothered; a reader from before the
+// list gets everything once; an updated reader gets only what is newer than the version they last saw;
+// the same version never shows it twice; Settings > What's new shows it all; the website's preview never.
+//
+// Needs the dev server: (cd app && npx vite --host 127.0.0.1 --port 5180)
+// Usage: node scripts/whatsnew-test.mjs
+
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const require = createRequire(path.join(root, "app/package.json"));
+const { chromium } = require("playwright");
+const url = process.env.APP_URL || "http://127.0.0.1:5180/";
+const version = JSON.parse(fs.readFileSync(path.join(root, "app/package.json"), "utf8")).version;
+
+let failures = 0;
+const check = (ok, msg) => {
+    console.log((ok ? "ok   " : "FAIL ") + msg);
+    failures += ok ? 0 : 1;
+};
+
+const browser = await chromium.launch();
+// a fresh browser profile each time; `seed` is put in storage before the app first runs
+async function visit(seed, query = "") {
+    const context = await browser.newContext({ viewport: { width: 420, height: 800 } });
+    if (seed) {
+        await context.addInitScript((seed) => {
+            if (!localStorage.getItem("__seeded")) {
+                localStorage.setItem("__seeded", "1");
+                for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, v);
+            }
+        }, seed);
+    }
+    const page = await context.newPage();
+    await page.goto(url + query);
+    await page.waitForFunction(() => document.getElementById("status").textContent.startsWith("Ready") || document.getElementById("empty"), null, { timeout: 120000 });
+    return { context, page };
+}
+const stored = (page) => page.evaluate(() => localStorage.getItem("pocketscore.whatsnew"));
+const shown = async (page, ms = 7000) => {
+    try {
+        await page.waitForSelector("dialog#news[open]", { timeout: ms });
+        return true;
+    } catch {
+        return false;
+    }
+};
+const read = (page) => page.evaluate(() => ({
+    heads: [...document.querySelectorAll("#news h3")].map((h) => h.textContent),
+    items: [...document.querySelectorAll("#news li strong")].map((s) => s.textContent),
+}));
+
+try {
+    // someone new: nothing shown, and marked up to date
+    {
+        const { context, page } = await visit(null);
+        check(!(await shown(page, 5000)), "a new reader sees no popup");
+        check((await stored(page)) === version, `...and starts up to date (${await stored(page)})`);
+        await context.close();
+    }
+    // from before the list: everything, once
+    {
+        const { context, page } = await visit({ "pocketscore.notes.abc": "{}" });
+        check(await shown(page), "a reader from before the list sees it");
+        const r = await read(page);
+        check(r.heads[0] === "New in this version" && r.heads.includes("Good to know"), `new things first, then good to know (${r.heads.join(" / ")})`);
+        check(r.items.includes("Read and write on PDFs") && r.items.includes("Practise slowly") && r.items.length >= 10, `${r.items.length} entries, PDFs and the older features among them`);
+        const text = await page.evaluate(() => document.getElementById("news").innerText);
+        check(!/<|&[a-z]+;|undefined/.test(text), "plain text, nothing stray");
+        const fits = await page.evaluate(() => {
+            const d = document.getElementById("news").getBoundingClientRect();
+            const b = document.getElementById("news-done").getBoundingClientRect();
+            return d.top >= 0 && d.bottom <= innerHeight && b.bottom <= innerHeight && b.top >= d.top;
+        });
+        check(fits, "the box and its button fit a phone screen");
+        await page.click("#news-done");
+        check(!(await page.evaluate(() => document.getElementById("news").open)), "Got it closes it");
+        check((await stored(page)) === version, "and the version is remembered");
+        await page.reload();
+        await page.waitForFunction(() => document.getElementById("status").textContent.startsWith("Ready"), null, { timeout: 120000 });
+        check(!(await shown(page, 5000)), "the same version does not show it again");
+        // Settings shows it all, on demand
+        await page.click("#settings-open");
+        await page.click("#news-open");
+        await page.waitForSelector("dialog#news[open]", { timeout: 5000 });
+        const again = await read(page);
+        check(again.items.length === r.items.length, "Settings > What's new shows the whole list");
+        await context.close();
+    }
+    // updated from the version before: only what is newer
+    {
+        const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.0.38" });
+        check(await shown(page), "an updated reader sees it");
+        const r = await read(page);
+        check(!r.heads.includes("Good to know") && r.items.length === 2 && r.items[0] === "Read and write on PDFs", `only the new entries (${r.items.join(" | ")})`);
+        await context.close();
+    }
+    // already up to date
+    {
+        const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": version });
+        check(!(await shown(page, 5000)), "an up-to-date reader sees nothing");
+        await context.close();
+    }
+    // the website's preview: PocketScore inside the website's page (an iframe)
+    {
+        const context = await browser.newContext({ viewport: { width: 420, height: 800 } });
+        await context.addInitScript(() => {
+            if (!localStorage.getItem("__seeded")) {
+                localStorage.setItem("__seeded", "1");
+                localStorage.setItem("pocketscore.notes.abc", "{}");
+            }
+        });
+        const page = await context.newPage();
+        await page.setContent(`<iframe style="width:400px;height:700px" src="${url}?embed=reso"></iframe>`);
+        const frame = page.frames().find((f) => f.url().includes("embed=reso"));
+        await frame.waitForFunction(() => document.getElementById("news") && document.querySelector(".embedded"), null, { timeout: 60000 });
+        check(await frame.evaluate(() => document.body.classList.contains("embedded") || !!document.querySelector(".embedded")), "(the page really is the embedded one)");
+        await page.waitForTimeout(5000);
+        check(!(await frame.evaluate(() => document.getElementById("news").open)), "the website's preview never shows it");
+        await context.close();
+    }
+} finally {
+    await browser.close();
+}
+console.log(failures ? `${failures} FAILED` : "all passed");
+process.exit(failures ? 1 : 0);

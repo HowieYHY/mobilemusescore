@@ -64,6 +64,10 @@ No app store needed.
   downloads. If your device is too full, PocketScore keeps the version you have, which keeps working
   offline with your notes and settings untouched, and says the update needs more storage. Free some
   space, then tap that message to try again.
+- **After an update it tells you what's new.** A short list appears once, in plain words, saying what
+  was added and how to use it. The first time you see it, it also lists handy things that were already
+  there. Tap **Got it** to close it. To read it again, open **Settings** (the gear), then **What's new**
+  under *Help*. People using PocketScore for the first time don't get it (the tour is for them).
 - **On a version older than 1.0.8?** Those don't update while a score is open. Once, with internet,
   close PocketScore completely (swipe it away in your recent apps, or close the browser tab) and open
   it again. If the start screen still shows the old number, wait a moment and do it once more. After
@@ -111,7 +115,7 @@ A blue line shows where you are, and the page follows it.
   first (⋮, **Save to Downloads**) and share it from Files: Telegram's own Share finds no app for
   scores. Because Android doesn't recognise `.mscz` as a type, PocketScore also appears when sharing
   other unknown files; it says so if a file isn't a score.
-- PocketScore opens `.mscz` and `.mscx` files. Not PDF, MusicXML or MIDI.
+- PocketScore opens `.mscz` and `.mscx` files, and PDFs (see *Read and write on a PDF* below). Not MusicXML or MIDI.
 - Opening another score stops the music.
 - If you scroll away while it plays, the page waits a moment before following the music again. To
   turn the page yourself instead, turn off **Follow the music** in Settings.
@@ -204,6 +208,22 @@ Tap the **pencil** at the top, then tap **Done** when finished.
 
 </details>
 
+### Read and write on a PDF
+**Open score** also takes a **PDF**: sheet music, a lead sheet, a handout. It opens like a score, with
+no music to play: the page, the zoom, **Page by page** and **Two pages** work as they do for a score,
+and the bottom bar has **‹ Page 3 of 12 ›** buttons instead of the play controls. Write on it with the
+**pencil**, exactly as on a score (same tools, **Save**, undo).
+
+- **Your notes stay on this device**, not in the PDF: the PDF is never changed, and anyone you send it
+  to won't see them. Like a score, a PDF is recognised by its contents, so a renamed copy shows them too.
+- Play, Speed, Loop, Mixer and Edit are off for a PDF, and so are the two *Continuous* views (they
+  re-flow music; a PDF's pages are fixed).
+- It works offline, like the rest of PocketScore. The first time you open a PDF, PocketScore loads its
+  PDF reader (about 0.5 MB, kept for next time).
+- A PDF that needs a password can't be opened yet. A file that isn't really a PDF is refused with a
+  message, and what you had open stays open.
+- Turning a PDF of music into a playable score is not built yet.
+
 ### Start a new score
 
 > **Not in the published app yet.** New score and Edit are still being tried out and are hidden at
@@ -285,6 +305,7 @@ every score. Until you change them, PocketScore works as described above.
 | **Two pages: a swipe turns both** | In *Two pages*, each swipe shows the next two pages (1-2, then 3-4). Off: it moves on one page, the right page going to the left (1-2, then 2-3) |
 | **Follow the music** | The score moves along as it plays. Off: it stays where you put it |
 | **Keep the screen on while playing** | The screen doesn't dim or lock in the middle of a piece |
+| **What's new**, *Show* | The list of what PocketScore can do and how to use it, the same one shown after an update |
 | **Share anonymous usage counts** | On at first. Sends the anonymous count of visits described under *Good to know* (a random number, the version, how long the app was open and how long music played; no scores, files or notes). Off: nothing is sent |
 | **Playback report**, *Send* | If the music stutters or lags, tap **Send** soon after. Your phone's share menu opens, and the report is also copied, so you can paste it into a [GitHub issue](https://github.com/HowieYHY/mobilemusescore/issues) or a message. It tells how the device kept up during your recent plays: times, score names and the device's own figures, never your notes or files. It works offline and later too: the log stays on the device after the app is closed. Please add what you were doing and whether battery saver was on or the phone was warm, which apps can't see |
 

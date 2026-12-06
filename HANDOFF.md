@@ -1,4 +1,30 @@
-# Handoff (24 Nov 2026)
+# Handoff (7 Dec 2026)
+
+## Done this session (1.0.39, published from `main`)
+- **PDF viewer inside PocketScore.** *Open score* takes `.pdf`: it opens as a score with no music (`openPdfNow` in `main.ts`,
+  `app/src/pdfview.ts`, pdf.js "legacy" build loaded on demand; its fonts/decoders are copied to `app/public/pdfjs/` by
+  `scripts/copy-pdfjs.mjs`, gitignored, run by `npm run dev/build`). Pages, zoom, Page by page / Two pages, notes and Save are
+  the score's own; play, speed, loop, mixer, Edit and the Continuous views are off; the bottom bar has page buttons. The title is
+  the file name. Notes stay on the device, keyed by the file's contents. `scripts/pdf-test.mjs` passes (dev server and built copy).
+- **"What's new" pop-up** (`app/src/whatsnew.ts`, `#news` dialog, Settings > Help > What's new). Shown once after an update;
+  returning readers get everything once (new, then 14 older handy features), later updates only what is newer than the version they
+  last saw; new readers and the Reso preview never. `scripts/whatsnew-test.mjs` passes. **Standing rule (in CLAUDE.md): every
+  release with something new adds an entry to `FEATURES` and bumps the version.**
+- The Reso website's frozen copy: the owner said not to bother with it (7 Dec 2026).
+
+## Not done
+- **Converting a PDF into a score (.mscz).** Not started. Plan: only PDFs exported from notation software (notes are vector
+  shapes or music-font glyphs; read them with pdf.js operator list), build a score the engine can load (the engine has no
+  MusicXML import; generate `.mscx`, or drive the Composer's edit calls), with a review step. Scans/photos need ML (Audiveris is
+  Java, not in a browser): say plainly they can't be converted. Passwords on PDFs are refused with a message (not built).
+- Not tested: iPad/iPhone Safari with PDFs, a PDF of dozens of pages on a phone, touch/stylus drawing on a PDF (same code as scores).
+- Tracker card still says "Building Composer mode"; its Next action wasn't updated (the owner hadn't said what it should be).
+- Earlier: the Composer (`composer-flat`, issue #33) is still the planned next big item, see the 24 Nov notes below.
+
+## Next step
+Ask the owner whether to start PDF-to-score conversion, or go back to the Composer.
+
+# Earlier handoff (24 Nov 2026)
 
 ## State at the end of the 24 Nov session
 - **Live: 1.0.33** (bug-hunt fixes: eraser stops on a second finger, Sing it in opens one microphone, the buffer player reports every frame it played), from `main`. Still unreported from iPad and iPhone.

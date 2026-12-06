@@ -1,14 +1,14 @@
-// "What's new": a short list of features, shown once after an update, so readers find out what they can do.
-// Plain words only: what it is and how to use it.
+// "What's new": what an update added, shown once after it, in plain words: what it is and how to use it.
+// The same entries, with the handy things that were always there, are the "Good to know" list in Settings.
 //
-// HOW TO ADD TO IT: every release that gives readers something new adds an entry to the top of FEATURES,
-// with `since` set to that release's version (app/package.json). Nothing else is needed: readers who
-// updated from an earlier version see the entries newer than the version they last saw.
+// HOW TO ADD TO IT: every release that gives readers something new to use adds an entry to the top of
+// FEATURES, with `since` set to that release's version (app/package.json). Nothing else is needed: a reader
+// who updates sees the entries newer than the version they last saw. (An entry with `since: "1.0.0"` is a tip
+// about something that was always there: it is only in Settings.)
 //
-// Who sees what:
+// Who sees the pop-up:
 //  - someone new to PocketScore: nothing (the tour is for them), and they are marked as up to date;
-//  - a reader from before this list existed: everything once (what is new, then the handy things they may
-//    have missed), the first time they open a version with this list;
+//  - a reader from before this existed: what was added since 1.0.38, once;
 //  - after that, only entries newer than the version they last saw.
 // "Last seen" is kept on this device. Never shown in the website's preview.
 
@@ -20,6 +20,8 @@ export interface Feature {
     title: string;
     /** What it is and how to use it, in a sentence or two, no jargon. */
     how: string;
+    /** Only for the pop-up, not the Settings list (e.g. the pointer to that list). */
+    popupOnly?: boolean;
 }
 
 /** Newest first. */
@@ -31,8 +33,9 @@ export const FEATURES: Feature[] = [
     },
     {
         since: "1.0.39",
-        title: "This list, any time",
-        how: "To read it again, tap the gear at the top (Settings), then What's new, under Help.",
+        title: "Tips, any time",
+        how: "To read how to use PocketScore's features again, tap the gear at the top (Settings), then Good to know, under Help.",
+        popupOnly: true,
     },
     {
         since: "1.0.0",
@@ -107,6 +110,8 @@ export const FEATURES: Feature[] = [
 ];
 
 const KEY = "pocketscore.whatsnew";
+/** The last version before the pop-up existed: a reader with no record is told what came after it. */
+const BEFORE_POPUP = "1.0.38";
 /** -1, 0 or 1, comparing dotted version numbers. */
 export function compareVersions(a: string, b: string): number {
     const x = a.split(".").map((n) => parseInt(n, 10) || 0);
@@ -149,7 +154,7 @@ export function grouped(features: Feature[], current: string): Group[] {
     for (const v of versions) {
         const items = features.filter((f) => f.since === v);
         groups.push({
-            heading: v === "1.0.0" ? "Good to know" : v === current ? "New in this version" : `New in ${v}`,
+            heading: v === current ? "New in this version" : `New in ${v}`,
             items,
         });
     }
@@ -164,7 +169,7 @@ export function pending(current: string, embedded: boolean, features: Feature[] 
     if (embedded) {
         return null;
     }
-    const last = read();
+    let last = read();
     if (last === undefined) {
         return null; // nowhere to remember it: better silent than shown on every visit
     }
@@ -173,8 +178,7 @@ export function pending(current: string, embedded: boolean, features: Feature[] 
             write(current); // the tour is for them; they start up to date
             return null;
         }
-        const groups = grouped(features, current);
-        return groups.length ? groups : null;
+        last = BEFORE_POPUP; // from before the pop-up: what came after that version
     }
     if (compareVersions(last, current) >= 0) {
         return null;
@@ -191,18 +195,20 @@ export function markSeen(current: string) {
     write(current);
 }
 
-/** Everything, for the Settings button. */
-export function everything(current: string): Group[] {
-    return grouped(FEATURES, current);
+/** Every tip, for Settings' Good to know: one list, no headings. */
+export function goodToKnow(): Group[] {
+    return [{ heading: "", items: FEATURES.filter((f) => !f.popupOnly) }];
 }
 
 /** Fills the dialog and opens it; resolves when it is closed. */
-export function show(dialog: HTMLDialogElement, groups: Group[]): Promise<void> {
+export function show(dialog: HTMLDialogElement, groups: Group[], title = "What's new in PocketScore"): Promise<void> {
+    dialog.querySelector("h2")!.textContent = title;
     const body = dialog.querySelector<HTMLElement>(".news-body")!;
     body.replaceChildren();
     for (const g of groups) {
         const h = document.createElement("h3");
         h.textContent = g.heading;
+        h.hidden = !g.heading;
         const list = document.createElement("ul");
         for (const f of g.items) {
             const li = document.createElement("li");

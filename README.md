@@ -64,10 +64,10 @@ No app store needed.
   downloads. If your device is too full, PocketScore keeps the version you have, which keeps working
   offline with your notes and settings untouched, and says the update needs more storage. Free some
   space, then tap that message to try again.
-- **After an update it tells you what's new.** A short list appears once, in plain words, saying what
-  was added and how to use it. The first time you see it, it also lists handy things that were already
-  there. Tap **Got it** to close it. To read it again, open **Settings** (the gear), then **What's new**
-  under *Help*. People using PocketScore for the first time don't get it (the tour is for them).
+- **After an update it tells you what's new.** When an update adds something you can use, a short note
+  appears once, in plain words, saying what it is and how to use it. Tap **Got it** to close it. People
+  using PocketScore for the first time don't get it (the tour is for them). Tips on everything PocketScore
+  can do are always in **Settings** (the gear), under **Good to know**.
 - **On a version older than 1.0.8?** Those don't update while a score is open. Once, with internet,
   close PocketScore completely (swipe it away in your recent apps, or close the browser tab) and open
   it again. If the start screen still shows the old number, wait a moment and do it once more. After
@@ -305,7 +305,7 @@ every score. Until you change them, PocketScore works as described above.
 | **Two pages: a swipe turns both** | In *Two pages*, each swipe shows the next two pages (1-2, then 3-4). Off: it moves on one page, the right page going to the left (1-2, then 2-3) |
 | **Follow the music** | The score moves along as it plays. Off: it stays where you put it |
 | **Keep the screen on while playing** | The screen doesn't dim or lock in the middle of a piece |
-| **What's new**, *Show* | The list of what PocketScore can do and how to use it, the same one shown after an update |
+| **Good to know**, *Show* | Tips on what PocketScore can do and how to use it, including what recent updates added |
 | **Share anonymous usage counts** | On at first. Sends the anonymous count of visits described under *Good to know* (a random number, the version, how long the app was open and how long music played; no scores, files or notes). Off: nothing is sent |
 | **Playback report**, *Send* | If the music stutters or lags, tap **Send** soon after. Your phone's share menu opens, and the report is also copied, so you can paste it into a [GitHub issue](https://github.com/HowieYHY/mobilemusescore/issues) or a message. It tells how the device kept up during your recent plays: times, score names and the device's own figures, never your notes or files. It works offline and later too: the log stays on the device after the app is closed. Please add what you were doing and whether battery saver was on or the phone was warm, which apps can't see |
 

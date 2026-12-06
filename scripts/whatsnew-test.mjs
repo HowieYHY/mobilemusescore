@@ -1,6 +1,7 @@
 // "What's new" after an update (app/src/whatsnew.ts): nobody new is bothered; a reader from before the
-// list gets everything once; an updated reader gets only what is newer than the version they last saw;
-// the same version never shows it twice; Settings > What's new shows it all; the website's preview never.
+// pop-up gets what came after 1.0.38, once, with no look back at older tips; an updated reader gets only
+// what is newer than the version they last saw; the same version never shows it twice; Settings > Good to
+// know lists every tip; the website's preview never.
 //
 // Needs the dev server: (cd app && npx vite --host 127.0.0.1 --port 5180)
 // Usage: node scripts/whatsnew-test.mjs
@@ -61,13 +62,14 @@ try {
         check((await stored(page)) === version, `...and starts up to date (${await stored(page)})`);
         await context.close();
     }
-    // from before the list: everything, once
+    // from before the pop-up: what is new since, once
     {
         const { context, page } = await visit({ "pocketscore.notes.abc": "{}" });
-        check(await shown(page), "a reader from before the list sees it");
+        check(await shown(page), "a reader from before the pop-up sees it");
         const r = await read(page);
-        check(r.heads[0] === "New in this version" && r.heads.includes("Good to know"), `new things first, then good to know (${r.heads.join(" / ")})`);
-        check(r.items.includes("Read and write on PDFs") && r.items.includes("Practise slowly") && r.items.length >= 10, `${r.items.length} entries, PDFs and the older features among them`);
+        check(r.heads.length === 1 && r.heads[0] === "New in this version" && !r.heads.includes("Good to know"), `only what is new, no look back (${r.heads.join(" / ")})`);
+        check(r.items[0] === "Read and write on PDFs" && r.items.length === 2, `entries: ${r.items.join(" | ")}`);
+        check(!r.items.includes("Practise slowly"), "older tips are not in the pop-up");
         const text = await page.evaluate(() => document.getElementById("news").innerText);
         check(!/<|&[a-z]+;|undefined/.test(text), "plain text, nothing stray");
         const fits = await page.evaluate(() => {
@@ -82,12 +84,15 @@ try {
         await page.reload();
         await page.waitForFunction(() => document.getElementById("status").textContent.startsWith("Ready"), null, { timeout: 120000 });
         check(!(await shown(page, 5000)), "the same version does not show it again");
-        // Settings shows it all, on demand
+        // Settings: Good to know, every tip in one list
         await page.click("#settings-open");
         await page.click("#news-open");
         await page.waitForSelector("dialog#news[open]", { timeout: 5000 });
-        const again = await read(page);
-        check(again.items.length === r.items.length, "Settings > What's new shows the whole list");
+        const tips = await read(page);
+        const title = await page.textContent("#news-title");
+        check(title === "Good to know", `Settings opens "${title}"`);
+        check(tips.items.length >= 14 && tips.items.includes("Practise slowly") && tips.items.includes("Read and write on PDFs") && !tips.items.includes("Tips, any time"), `${tips.items.length} tips, old and new, without the pop-up's pointer`);
+        check(tips.heads.every((h) => h === "") || (await page.evaluate(() => [...document.querySelectorAll("#news h3")].every((h) => h.hidden))), "one list, no headings");
         await context.close();
     }
     // updated from the version before: only what is newer

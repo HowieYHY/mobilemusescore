@@ -90,10 +90,14 @@ build, tests, status) before working here.
   (only the screen's *Forget key* and a refused key do, on purpose), and keep `usage-test`'s check that a reload
   keeps the install id and the owner mark. Before a risky database change take a copy:
   `npx wrangler d1 export pocketscore-usage --remote --output <file outside the repo>`.
-- **Every release that gives readers something new adds an entry to `FEATURES` in `app/src/whatsnew.ts`**
-  (the user, 7 Dec 2026): `since` = the new version, a short title, and one or two plain sentences on how to
-  use it (no jargon, no pictures). It is what readers see in the pop-up after an update; the first one also
-  lists the handy older features. Bump `app/package.json`'s version in the same change, or it never shows.
+- **Every update that gives readers something new to use must add an entry to `FEATURES` in
+  `app/src/whatsnew.ts`** (the user, 7 Dec 2026), so the pop-up after the update tells them: `since` = the
+  new version, a short title, and one or two plain sentences on what it is and how to use it (no jargon, no
+  pictures). Bump `app/package.json`'s version in the same change, or it never shows. The pop-up shows only
+  what is new (no look back at older tips); Settings > Help > *Good to know* lists every entry as a tip list,
+  so keep entries worded to be read later too. **Exception:** skip it when the update involves nothing a reader
+  uses directly (the owner's usage counter and tracker, tests, internal fixes, docs); say in the commit or the
+  reply that it was skipped and why.
 - **Every new or changed feature updates the tour and the README**, without being asked: a tour step
   (`tour` steps in `main.ts`) for any new control, and the README's user guide. The user's standing
   request (10 Oct 2026).

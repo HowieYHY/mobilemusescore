@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-180.png">
-  <script type="module" crossorigin src="./assets/index-C9k1T6kh.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CF-pjImt.css">
+  <script type="module" crossorigin src="./assets/index-C1vmLspO.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-UTPfeKHS.css">
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,7 @@
            checks the extension when opening). With this list, on iPadOS 26 (0.3.2) Open score goes
            straight to the Files app, with no Photo Library or camera options. The input lies over
            the Open button (not hidden), so iPadOS opens its menu at the button, not mid-screen. -->
-      <input type="file" id="file-input" aria-label="Open score" accept=".mscz,.mscx,application/x-musescore,application/zip,application/octet-stream">
+      <input type="file" id="file-input" aria-label="Open score" accept=".mscz,.mscx,.pdf,application/pdf,application/x-musescore,application/zip,application/octet-stream">
       <span class="long">Open score</span><span class="short" aria-hidden="true">Open</span>
     </label>
     <div class="title" id="score-title">PocketScore</div>
@@ -149,7 +149,7 @@
 
   <main class="viewer" id="viewer">
     <div class="empty" id="empty">
-      <p><strong>Open a MuseScore file (.mscz)</strong> to view and play it.</p>
+      <p><strong>Open a MuseScore file (.mscz)</strong> to view and play it, or <strong>a PDF</strong> to read and write on it.</p>
       <p class="new-row" id="resume-row" hidden><span class="new-btns"><button class="btn primary" id="resume-score">Continue</button><button class="btn plain" id="resume-drop">Discard</button></span><span class="hint">Your unsaved new score, kept on this device. <button class="resume-more" id="resume-more" aria-expanded="false" aria-controls="resume-list" hidden>2 more</button></span><span class="resume-list" id="resume-list" hidden></span></p>
       <p class="new-row"><button class="btn" id="new-score">New score</button><span class="hint">Or start from a blank page and build it up part by part.</span></p>
       <p class="install" id="install-row" hidden>
@@ -315,6 +315,10 @@
         <input type="checkbox" role="switch" data-set="shareUsage">
       </label>
       <div class="set-row">
+        <span class="set-text"><span class="set-name">What's new</span><span class="set-hint">What PocketScore can do, and how to use it.</span></span>
+        <button class="btn small" id="news-open">Show</button>
+      </div>
+      <div class="set-row">
         <span class="set-text"><span class="set-name">Playback report</span><span class="set-hint">If the music stutters or lags, send this soon after. Timings and score names only, never your notes or files.</span></span>
         <button class="btn small" id="send-report">Send</button>
       </div>
@@ -378,6 +382,13 @@
     <h2></h2>
     <p></p>
     <div class="ask-buttons"></div>
+  </dialog>
+
+  <!-- What's new: shown once after an update (whatsnew.ts), and from Settings > Help -->
+  <dialog class="ask news" id="news" aria-labelledby="news-title">
+    <h2 id="news-title">What's new in PocketScore</h2>
+    <div class="news-body" tabindex="0"></div>
+    <div class="ask-buttons"><button class="btn primary" id="news-done">Got it</button></div>
   </dialog>
 
   <!-- the owner's hidden usage screen (seven taps on the version line); see usageview.ts -->
@@ -464,6 +475,12 @@
     <button class="btn round" id="speed-open" aria-label="Speed (100%)" aria-expanded="false" disabled><span class="icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4.5 17a8.5 8.5 0 1 1 15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 14l4-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="14.5" r="1.6" fill="currentColor"/></svg></span><span class="badge" id="speed-badge" hidden></span></button>
     <button class="btn round" id="loop-open" aria-label="Loop (off)" aria-expanded="false" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M17 3l3 3-3 3M20 6H8.5A4.5 4.5 0 0 0 4 10.5V11M7 21l-3-3 3-3M4 18h11.5a4.5 4.5 0 0 0 4.5-4.5V13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="btn" id="mixer-toggle" disabled>Mixer</button>
+    <!-- A PDF has no music: the playing controls give way to the page buttons (body.pdf) -->
+    <div class="pdf-nav" id="pdf-nav">
+      <button class="btn round" id="pdf-prev" aria-label="Previous page" title="Previous page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span id="pdf-page" aria-live="polite">Page 1 of 1</span>
+      <button class="btn round" id="pdf-next" aria-label="Next page" title="Next page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
   </footer>
 
 </body>

@@ -414,7 +414,7 @@ build, tests, status) before working here.
   on the old order. The C++ should also seek before it triggers, at the next engine rebuild. Separate, not
   fixed: the stopped queue (`idleTarget` in `msaudio-worker.js`) only grows, up to ~255 ms of delay, until restart.
 
-- **A page could stay blank until a zoom rebuilt it** (10 Dec 2026, user's iPhone screenshot: page 2 empty,
+- **A page could stay blank until a zoom rebuilt it** (10 Dec 2026, user's phone screenshot (the device was not stated; none of the user's devices is an iPhone): page 2 empty,
   playback line drawn, taps playing notes from the unseen music; "pressing zoom gets the score to appear").
   Drawing a tile waits on the engine, fonts, pictures and canvas memory, and a tile marked "in progress" is
   never asked again; if any one of them never answers, nothing restarts it. Not reproduced (swiping at 47% on

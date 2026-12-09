@@ -842,5 +842,44 @@
       "pocketscore\\.whatsnew",
       "FEATURES"
     ]
+  },
+  "tap-new-note-test": {
+    "files": [
+      "app/src/engine/engine.ts"
+    ],
+    "words": [
+      "seekAt",
+      "tapToHear",
+      "pendingPreview",
+      "playNote"
+    ],
+    "_note": "needs the dev server on :5180"
+  },
+  "blank-heal-test": {
+    "files": [
+      "app/src/main.ts"
+    ],
+    "words": [
+      "renderTile",
+      "blankChecks",
+      "opsLoading",
+      "jobs\\.",
+      "drawJobs"
+    ],
+    "_note": "needs the dev server on :5180"
+  },
+  "ownerlog-test": {
+    "files": [
+      "app/src/ownerlog.ts",
+      "tracker/worker.js",
+      "tracker/schema.sql",
+      "app/src/playlog.ts"
+    ],
+    "words": [
+      "startOwnerLog",
+      "/log",
+      "pocketscore.owner"
+    ],
+    "_note": "starts its own dev server and counter"
   }
 }

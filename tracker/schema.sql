@@ -14,3 +14,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_started ON sessions (started);
 CREATE INDEX IF NOT EXISTS sessions_id ON sessions (id);
+CREATE TABLE IF NOT EXISTS logs (
+  id     TEXT NOT NULL,     -- the install's random id (as in sessions)
+  t      INTEGER NOT NULL,  -- ms, the device's clock when the entry was made
+  kind   TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  v      TEXT NOT NULL,     -- app version
+  got    INTEGER NOT NULL,  -- ms, the Worker's clock when it arrived
+  UNIQUE (id, t, kind)      -- a resend after a lost reply is ignored
+);
+CREATE INDEX IF NOT EXISTS logs_t ON logs (t);

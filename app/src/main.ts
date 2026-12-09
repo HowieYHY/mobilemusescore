@@ -16,6 +16,7 @@ import { numberField } from "./typing";
 import { PlayLog, stamp } from "./playlog";
 import { makeLayers } from "./layers";
 import { USAGE_URL, startUsage } from "./usage";
+import { startOwnerLog } from "./ownerlog";
 import { openOwnerScreen } from "./usageview";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -545,6 +546,7 @@ function releaseTile(key: string) {
         return;
     }
     state.rendered.delete(key);
+    tileStage.delete(key);
     cancelPdfTile(key);
     const job = jobs.get(key);
     if (job) {
@@ -595,6 +597,18 @@ async function pageOps(i: number, gen: number): Promise<any[] | null> {
     return ops;
 }
 
+const attempts = new Map<string, number>(); // by tile key: how many times drawing it was started
+// Where each tile is in its drawing, for the playback report: a tile that never gets a picture says which
+// step it was waiting in (the engine, fonts and pictures, canvas memory, the drawing itself)
+const tileStage = new Map<string, string>();
+let canvasRefused = 0;
+const loggedOnce = new Set<string>();
+function logPagesOnce(text: string) {
+    if (!loggedOnce.has(text) && loggedOnce.size < 40) {
+        loggedOnce.add(text);
+        playLog.add("pages", text);
+    }
+}
 async function renderTile(key: string) {
     const tile = tiles.get(key);
     if (!tile || state.rendered.has(key) || !state.score) {
@@ -602,9 +616,13 @@ async function renderTile(key: string) {
     }
     state.rendered.add(key);
     const gen = renderGeneration;
+    // this attempt only: the sweep below may start another when this one hangs, and the hung one must not
+    // go on to draw over it if it ever wakes
+    const attempt = (attempts.get(key) ?? 0) + 1;
+    attempts.set(key, attempt);
     // a tile queued for a layout with more pages (the view changed meanwhile, e.g. a score reopened
     // after an update going back to its continuous view) has nothing to draw
-    const still = () => gen === renderGeneration && state.rendered.has(key) && !!state.score?.pages[tile.page];
+    const still = () => gen === renderGeneration && attempts.get(key) === attempt && state.rendered.has(key) && !!state.score?.pages[tile.page];
     if (!still()) {
         state.rendered.delete(key);
         return;
@@ -622,17 +640,21 @@ async function renderTile(key: string) {
         renderPdfTile(key, tile, gen, still, later);
         return;
     }
+    tileStage.set(key, "waiting for the engine's drawing of the page");
     const ops = await pageOps(tile.page, gen).catch(() => null);
     if (!ops || !still()) {
         if (!ops && still()) {
+            logPagesOnce(`the engine gave no drawing for page ${tile.page + 1}`);
             later(); // the engine didn't answer: the tile stayed blank for good (bug hunt, finding 8)
         }
         return;
     }
+    tileStage.set(key, "waiting for fonts and pictures");
     await Promise.all([ensureFonts(ops, engine.base), ensureImages(ops)]);
     if (!still()) {
         return;
     }
+    tileStage.set(key, "getting canvas memory");
 
     const scale = pageScale();
     // A device short of canvas memory refuses the context (iPad Safari). Make
@@ -652,6 +674,8 @@ async function renderTile(key: string) {
         canvas.height = Math.ceil(tile.h * s);
         const ctx = canvas.getContext("2d");
         if (!ctx) {
+            canvasRefused++;
+            logPagesOnce(`the device refused a ${canvas.width}x${canvas.height} px canvas for page ${tile.page + 1} (${canvasRefused} refusals so far)`);
             freeCanvas(canvas);
             roomMakers.shift()?.();
             continue;
@@ -659,6 +683,7 @@ async function renderTile(key: string) {
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         jobs.set(key, { gen, tile, canvas, draw: pageDrawer(ctx, ops, s, tile.whole ? undefined : tile) });
+        tileStage.set(key, "drawing");
         void drawJobs();
         return;
     }
@@ -768,6 +793,7 @@ async function drawJobs() {
             } catch (err) {
                 // one page failing must not stop the others
                 console.warn("page tile", key, "could not be drawn:", err);
+                logPagesOnce(`page ${job.tile.page + 1} could not be drawn: ${String((err as Error)?.message || err).slice(0, 100)}`);
                 jobs.delete(key);
                 freeCanvas(job.canvas);
                 state.rendered.delete(key); // drawn again when it next comes into view
@@ -779,6 +805,7 @@ async function drawJobs() {
             }
             if (done) {
                 jobs.delete(key);
+                tileStage.delete(key);
                 freeCanvas(job.tile.el.querySelector("canvas"));
                 job.tile.el.prepend(job.canvas);
                 dropCoveredStandIns(job.tile.page);
@@ -803,6 +830,48 @@ for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
         lastTouch = performance.now();
     }, { passive: true, capture: true });
 }
+
+// A page in view that stays blank with nothing working on it is drawn again (the reader's report, 10 Dec
+// 2026: a page blank with the playback line over it, and Zoom brought it back). Drawing a tile waits on
+// the engine, on fonts and pictures and on canvas memory; if any of them never answers, nothing else
+// would start the tile again until a zoom rebuilt every tile. Three quiet checks (about 6 s) in a row.
+const blankChecks = new Map<string, number>();
+/** What the page drawing is doing, for the playback report. */
+function pagesSnapshot(): string {
+    let mb = 0;
+    let n = 0;
+    ui.pages.querySelectorAll("canvas").forEach((c) => {
+        n++;
+        mb += c.width * c.height * 4 / 1048576;
+    });
+    const view = ui.viewer.getBoundingClientRect();
+    const blank = [...tiles.values()].filter((t) => {
+        const r = t.el.getBoundingClientRect();
+        return r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right && !t.el.querySelector("canvas");
+    });
+    return `Pages: ${state.pageEls.length} in ${ui.viewMode.value} view at zoom ${Math.round(state.zoom * 100)}%, ${tiles.size} tiles, ${n} canvases (~${Math.round(mb)} MB), ${jobs.size} being drawn, ${opsLoading.size} engine requests waiting, ${canvasRefused} canvas refusals, fingers ${fingersDown} (${Math.round((performance.now() - lastTouch) / 1000)} s since a touch), page ${document.visibilityState}; in view without a picture: ${blank.map((t) => `p${t.page + 1} ${tileStage.get(t.key) ?? "not started"}`).join(", ") || "none"}`;
+}
+window.setInterval(() => {
+    if (!state.score || document.hidden || fingersBusy()) {
+        return;
+    }
+    for (const [key, tile] of tiles) {
+        if (tile.el.querySelector("canvas") || jobs.has(key) || pdfDrawings.has(key) || distanceFromView(tile.el) > 0) {
+            blankChecks.delete(key);
+            continue;
+        }
+        const n = (blankChecks.get(key) ?? 0) + 1;
+        if (n < 3) {
+            blankChecks.set(key, n);
+            continue;
+        }
+        blankChecks.delete(key);
+        playLog.add("pages", `page ${tile.page + 1} was blank for 6 s, stuck ${tileStage.get(key) ? "while " + tileStage.get(key) : "before it started"}: drawing it again. ${pagesSnapshot()}`);
+        state.rendered.delete(key);
+        opsLoading.delete(`${renderGeneration}:${tile.page}`); // the request that never answered must not be shared again
+        void renderTile(key);
+    }
+}, 2000);
 
 function rerenderAll(keepOps: boolean) {
     renderGeneration++;
@@ -1090,6 +1159,7 @@ const HOLD_MS = 450;
         if (c) {
             state.followUntil = 0;
         }
+        logTap(c, audioReady);
     });
 }
 
@@ -1562,6 +1632,10 @@ engine.on("stutter", (e) => {
 // updates, leaving the app) and every 10 s how the device kept up. The reader sends it from Settings
 // See playlog.ts.
 const playLog = new PlayLog(!embedded);
+// the owner's own devices (the key from the hidden screen) send the log on to the owner's counter; see ownerlog.ts
+if (USAGE_URL && !embedded) {
+    startOwnerLog({ log: playLog, version: __APP_VERSION__, enabled: () => settings.shareUsage });
+}
 engine.on("health", (h) => playLog.add(h.kind, h.detail));
 const logWatch = {
     playing: false, since: 0, gaps: 0, lastSample: 0,
@@ -1649,6 +1723,29 @@ setInterval(() => {
     }
 }, 1000);
 
+// Taps on the music while stopped (a note sounds): one line a second after the last tap of a burst,
+// saying whether the sound path kept up. For the sound that stutters after tapping notes.
+let tapBurst: { n: number; gaps: number; t: number; clock: number; timer: number } | null = null;
+function logTap(c: CursorInfo | null, audioReady: boolean) {
+    if (state.playing || state.pdf) {
+        return;
+    }
+    const a0 = engine.audioInfo;
+    if (!tapBurst) {
+        tapBurst = { n: 0, gaps: engine.idleGaps, t: performance.now(), clock: a0?.time ?? 0, timer: 0 };
+    }
+    const b = tapBurst;
+    b.n++;
+    clearTimeout(b.timer);
+    b.timer = window.setTimeout(() => {
+        tapBurst = null;
+        const a = engine.audioInfo;
+        const wall = (performance.now() - b.t) / 1000;
+        const st = engine.stats;
+        playLog.add("tap", `${b.n} tap${b.n > 1 ? "s" : ""} while stopped, the last ${c ? (c.note ? `on a note at ${fmt(c.secs)}` : "off the notes") : "on nothing"}; audio ${a ? a.state : "not started"}${audioReady ? "" : ", sounds not ready"}, clock ${a ? (a.time - b.clock).toFixed(2) : "?"} s over ${wall.toFixed(2)} s, stopped queue ${ms(st.queuedSecs)} of ${ms(st.idleSecs)}, ran dry ${engine.idleGaps - b.gaps}x, level ${engine.level.toFixed(2)}, ${batteryText()}, page ${document.visibilityState}`);
+    }, 1000);
+}
+
 function reportHeader(): string[] {
     const n = navigator as any;
     const a = engine.audioInfo;
@@ -1662,6 +1759,8 @@ function reportHeader(): string[] {
         a ? `Audio: ${a.sampleRate} Hz, ${a.state}, latency ${ms(a.baseLatency)} + output ${ms(a.outputLatency)}, queue ${ms(engine.stats.targetSecs)}, sound gaps this session ${engine.underruns}` : "Audio: not started this session",
         `Now: ${batteryText()}${conn ? `, network ${conn.effectiveType || "?"}${conn.saveData ? " (data saver on)" : ""}` : ""}`,
         `Settings: keep playing ${settings.keepPlaying ? "on" : "off"}, focus by itself ${settings.autoFocus ? `after ${settings.focusPlayingSecs} s` : "off"}, follow ${settings.follow ? "on" : "off"}, keep the screen on ${settings.keepAwake ? "on" : "off"}`,
+        state.score ? pagesSnapshot() : "Pages: no score open",
+        a ? `Stopped queue: ${ms(engine.stats.queuedSecs)} of ${ms(engine.stats.idleSecs)}, sound ran dry while stopped ${engine.idleGaps}x this session` : "Stopped queue: audio not started",
         "Web apps can't see battery saver or the phone's heat: please say if either was on.",
     ];
 }

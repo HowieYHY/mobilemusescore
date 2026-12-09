@@ -55,7 +55,9 @@ export class Engine {
     // load: share of the time the audio engine spends rendering while music
     // plays (null until measured); loadUnder: an upper bound instead, on
     // devices whose timer is too coarse to measure it (iPad)
-    stats = { load: null as number | null, loadUnder: null as number | null, slowestMs: 0, queuedSecs: 0, targetSecs: 0 };
+    stats = { load: null as number | null, loadUnder: null as number | null, slowestMs: 0, queuedSecs: 0, targetSecs: 0, idleSecs: 4 * 1024 / 48000 };
+    /** Times the sound ran dry while stopped (a tapped note's queue), for the playback report. */
+    idleGaps = 0;
     readonly base: string;
 
     private lastStatus = "";
@@ -215,6 +217,10 @@ export class Engine {
                         this.stats.targetSecs = m.target / ctx.sampleRate; // as it is now, not as last reported
                         this.note("gap", `sound gap ${m.count}; queue now ${(this.stats.targetSecs * 1000).toFixed(0)} ms, engine load ${this.stats.load === null ? "?" : (this.stats.load * 100).toFixed(0) + "%"}`);
                         this.emit("stutter", { count: m.count, target: m.target });
+                    } else if (m.type === "idleGap") {
+                        this.idleGaps += m.count;
+                        this.stats.idleSecs = m.target / ctx.sampleRate;
+                        this.note("stopped gap", `sound ran dry ${m.count}x while stopped; the stopped queue is now ${Math.round(this.stats.idleSecs * 1000)} ms`);
                     } else if (m.type === "error") {
                         reject(new Error(m.text));
                     } else if (m.type === "log" && /ERROR|WARN|underrun/.test(m.text)) {
@@ -460,7 +466,14 @@ export class Engine {
     // how far from the point a note may be. While stopped, that note sounds.
     async seekAt(page: number, x: number, y: number, radius = 0, playNote = false): Promise<CursorInfo | null> {
         const playing = this.lastStatus === "playing";
-        const c = await this.request<CursorInfo | null>({ cmd: "seekAt", page, x, y, radius, playNote });
+        // Move first, then sound the note. The engine used to sound it and move in one call, and the move
+        // (a seek to a new place) cut the note off in the audio engine: silence, or a chopped fragment,
+        // depending on timing (found 10 Dec 2026, from a recording). Seeking to the place it is already
+        // at changes nothing, so the second call only sounds the note.
+        let c = await this.request<CursorInfo | null>({ cmd: "seekAt", page, x, y, radius, playNote: false });
+        if (c?.note && playNote && !playing) {
+            c = (await this.request<CursorInfo | null>({ cmd: "seekAt", page, x, y, radius, playNote: true })) ?? c;
+        }
         if (playing) {
             this.flush(); // only playing audio is queued far ahead
         }

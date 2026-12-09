@@ -41,6 +41,8 @@ let playTarget = START_TARGET;
 let idleTarget = 4 * BLOCK;
 const MAX_IDLE_TARGET = 12 * BLOCK;
 let underruns = 0;
+let idleGaps = 0; // dry spells while stopped, not yet told to the page
+let lastIdleReport = 0;
 let playing = false;
 let gen = 0; // flush generation: audio rendered before a flush is dropped
 let pumping = false;
@@ -205,6 +207,14 @@ self.onmessage = async (e) => {
                     self.postMessage({ type: "log", text: `audio underrun; queue now ${playTarget} frames` });
                 } else {
                     idleTarget = Math.min(MAX_IDLE_TARGET, idleTarget + BLOCK);
+                    // for the playback report (a tapped note that stutters): told at most once a second
+                    idleGaps++;
+                    const nowMs = performance.now();
+                    if (nowMs - lastIdleReport > 1000) {
+                        lastIdleReport = nowMs;
+                        self.postMessage({ type: "idleGap", count: idleGaps, target: idleTarget });
+                        idleGaps = 0;
+                    }
                 }
             } else if (m.type === "flush") {
                 inFlight = 0; // the worklet dropped its queue

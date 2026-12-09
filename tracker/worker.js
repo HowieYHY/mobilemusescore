@@ -2,6 +2,9 @@
 //   POST /ping   the app's anonymous heartbeat (no key: anyone's copy of the app may send it). A copy that also
 //                sends the owner's key marks its install as the owner's own (`own`), so the owner's visits can be
 //                told from everyone else's
+//   POST /log    the owner's own devices only: their playback log (timings, score names, sound and page-drawing
+//                events), kept in the `logs` table so a bug that can't be reproduced can be read afterwards. Needs the
+//                owner's key in the body (a copy without it, or with a wrong one, is refused and nothing is stored)
 //   GET  /stats?range=all|24h|7d|30d|1y&who=all|others|mine  the numbers (times in Singapore time), only with `Authorization: Bearer <STATS_KEY>` (the owner's key, a secret
 //                set with `wrangler secret put STATS_KEY`; it is never in the app)
 // Stored: a random install id, a random visit id, version, installed-or-browser, seconds in front and
@@ -52,6 +55,44 @@ async function ping(req, env) {
          ON CONFLICT(sid) DO UPDATE SET last = ?3, secs = MAX(secs, ?4), play = MAX(play, ?5), own = MAX(own, ?8)`,
     ).bind(b.sid, b.id, now, clamp(b.secs), clamp(b.play), v, mode, own).run();
     return json({ ok: true });
+}
+
+const LOG_ROWS_MAX = 300000; // the table stops taking rows here (rows are never deleted: ask the owner)
+async function logs(req, env) {
+    const text = await req.text();
+    if (text.length > 60000) {
+        return json({ error: "too big" }, 413);
+    }
+    let b;
+    try {
+        b = JSON.parse(text);
+    } catch {
+        return json({ error: "bad json" }, 400);
+    }
+    if (!b || typeof b.k !== "string" || b.k.length > 200 || !env.STATS_KEY || !sameKey(b.k, env.STATS_KEY)) {
+        return json({ error: "wrong key" }, 401);
+    }
+    if (typeof b.id !== "string" || !ID.test(b.id) || !Array.isArray(b.e) || b.e.length > 100) {
+        return json({ error: "bad body" }, 400);
+    }
+    const v = String(b.v || "").replace(/[^0-9a-z.\-]/gi, "").slice(0, 16) || "?";
+    const rows = [];
+    for (const x of b.e) {
+        if (Array.isArray(x) && Number.isFinite(x[0]) && typeof x[1] === "string" && typeof x[2] === "string") {
+            rows.push([Math.floor(x[0]), x[1].slice(0, 40), x[2].slice(0, 600)]);
+        }
+    }
+    if (!rows.length) {
+        return json({ ok: true, stored: 0 });
+    }
+    const size = (await env.DB.prepare("SELECT MAX(rowid) AS n FROM logs").all()).results[0]?.n ?? 0;
+    if (size >= LOG_ROWS_MAX) {
+        return json({ error: "full" }, 507);
+    }
+    const now = Date.now();
+    await env.DB.batch(rows.map(([t, kind, detail]) =>
+        env.DB.prepare("INSERT OR IGNORE INTO logs (id, t, kind, detail, v, got) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(b.id, t, kind, detail, v, now)));
+    return json({ ok: true, stored: rows.length });
 }
 
 // Everything the owner sees is in Singapore time (SGT, UTC+8, no daylight saving): the buckets below
@@ -170,6 +211,9 @@ export default {
         try {
             if (url.pathname === "/ping" && req.method === "POST") {
                 return await ping(req, env);
+            }
+            if (url.pathname === "/log" && req.method === "POST") {
+                return await logs(req, env);
             }
             if (url.pathname === "/stats" && req.method === "GET") {
                 const given = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");

@@ -81,6 +81,9 @@ build, tests, status) before working here.
   key). It stays off until `VITE_USAGE_URL` is built in. Keep it anonymous (random id, no IP, score names,
   files or notes), keep the owner's key out of the app and the repo, keep the reader's off switch and the
   README's plain description of it in step with what is sent, and never turn it on in the Reso preview.
+  **Owner devices also send their playback log** (the owner, 10 Dec 2026, to chase bugs that can't be
+  reproduced): `ownerlog.ts` -> `POST /log` -> `logs` table, only with the owner's key, never in the Reso preview,
+  off with the reader's switch; the README says so plainly. Read it with `wrangler d1 execute` (`tracker/README.md`).
   **Updates must never reset the counter's data or the owner's registered devices** (the owner, 26 Nov 2026).
   The data lives in D1, outside the app: change its shape only with an additive migration in
   `tracker/migrations/` (`ALTER TABLE ... ADD COLUMN` with a default), run on the live database *before* the
@@ -401,6 +404,24 @@ build, tests, status) before working here.
   switched them from music (`bt_a2dp`) to the call profile (`bt_sco`), so a loopback measured the wrong thing and found
   no clicks (23 Nov 2026). Rule: never measure Bluetooth music delay with a microphone in the same Chrome; watch the
   audio route (`dumpsys audio`, *Active communication device*) during any run that opens an input.
+
+- **A tapped note was cut off by the move that came with it** (10 Dec 2026, from the user's phone recording:
+  "the same sound chopped up and delayed", random, lasting until Play). `Session::seekAt` sounded the note and
+  then seeked in the same call; in the real, asynchronous audio engine a seek to a new place flushes sound, so
+  the preview was silent or a fragment, by timing. The Node test passed because everything there runs in order.
+  Rule: move first, then sound (`Engine.seekAt` makes two calls; seeking to where it already is changes
+  nothing); test with real touch taps on *different* notes in the browser (`tap-new-note-test.mjs`), which fails
+  on the old order. The C++ should also seek before it triggers, at the next engine rebuild. Separate, not
+  fixed: the stopped queue (`idleTarget` in `msaudio-worker.js`) only grows, up to ~255 ms of delay, until restart.
+
+- **A page could stay blank until a zoom rebuilt it** (10 Dec 2026, user's iPhone screenshot: page 2 empty,
+  playback line drawn, taps playing notes from the unseen music; "pressing zoom gets the score to appear").
+  Drawing a tile waits on the engine, fonts, pictures and canvas memory, and a tile marked "in progress" is
+  never asked again; if any one of them never answers, nothing restarts it. Not reproduced (swiping at 47% on
+  four scores and the canvas-limit test all drew every page), so the cause is unknown. Rule: a wait must not
+  be able to last for good (cf. issue #9, "never let a wait depend on one event"): a sweep redraws a tile in view
+  that stays blank for ~6 s, dropping the shared request that hung (`opsLoading`), and each attempt checks it
+  is still the latest. `blank-heal-test.mjs` makes the engine ignore one page request and fails without the sweep.
 
 ### iPhone (tested by hand on 10 Oct 2026, iOS 26; it can't be automated from this PC)
 

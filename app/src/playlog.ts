@@ -29,6 +29,13 @@ export function stamp(t: number) {
 export class PlayLog {
     entries: LogEntry[] = [];
     private saveTimer = 0;
+    private listeners = new Set<(e: LogEntry) => void>();
+
+    /** Told of every new entry (the owner's devices send them on); returns the way to stop. */
+    subscribe(fn: (e: LogEntry) => void): () => void {
+        this.listeners.add(fn);
+        return () => this.listeners.delete(fn);
+    }
 
     constructor(private keep: boolean) {
         if (keep) {
@@ -44,7 +51,9 @@ export class PlayLog {
     }
 
     add(kind: string, detail: string) {
-        this.entries.push({ t: Date.now(), kind, detail });
+        const entry = { t: Date.now(), kind, detail };
+        this.entries.push(entry);
+        this.listeners.forEach((fn) => fn(entry));
         if (this.entries.length > MAX_ENTRIES) {
             this.entries.splice(0, this.entries.length - MAX_ENTRIES);
         }

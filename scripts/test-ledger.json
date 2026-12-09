@@ -193,11 +193,11 @@
     "date": "2026-10-19"
   },
   "playlog-test": {
-    "streak": 5,
+    "streak": 6,
     "last": "pass",
-    "commit": "a50b74a+changes",
-    "passCommit": "a50b74a",
-    "date": "2026-11-03"
+    "commit": "e1ef542+changes",
+    "passCommit": "e1ef542",
+    "date": "2026-12-09"
   },
   "edit-api-test": {
     "streak": 2,
@@ -404,11 +404,11 @@
     "date": "2026-11-23"
   },
   "usage-test": {
-    "streak": 4,
+    "streak": 5,
     "last": "pass",
-    "commit": "08c8443+changes",
-    "passCommit": "08c8443",
-    "date": "2026-12-05"
+    "commit": "e1ef542+changes",
+    "passCommit": "e1ef542",
+    "date": "2026-12-09"
   },
   "rewind-stylus-test": {
     "streak": 1,
@@ -452,5 +452,26 @@
     "commit": "bbea125+changes",
     "passCommit": "bbea125",
     "date": "2026-12-06"
+  },
+  "tap-new-note-test": {
+    "streak": 2,
+    "last": "pass",
+    "commit": "e1ef542+changes",
+    "passCommit": "e1ef542",
+    "date": "2026-12-09"
+  },
+  "blank-heal-test": {
+    "streak": 2,
+    "last": "pass",
+    "commit": "e1ef542+changes",
+    "passCommit": "e1ef542",
+    "date": "2026-12-09"
+  },
+  "ownerlog-test": {
+    "streak": 1,
+    "last": "pass",
+    "commit": "e1ef542+changes",
+    "passCommit": "e1ef542",
+    "date": "2026-12-09"
   }
 }

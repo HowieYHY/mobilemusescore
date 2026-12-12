@@ -4,7 +4,7 @@
 
 // Replaced with the build's content hash by scripts/gen-precache.mjs, so every
 // build is a new service worker and a new cache (old ones are deleted).
-const VERSION = "7bf2fe36eb36ed07";
+const VERSION = "edbc296aa617e88a";
 const CACHE = "pocketscore-" + VERSION;
 
 async function sha1(res) {

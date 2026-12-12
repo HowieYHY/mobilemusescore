@@ -11,8 +11,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/icon-180.png">
-  <script type="module" crossorigin src="./assets/index-DfrSQ9Jd.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-UTPfeKHS.css">
+  <script type="module" crossorigin src="./assets/index-s7Fu0lCK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-aY9_VpJu.css">
 </head>
 <body>
   <header class="topbar">
@@ -26,6 +26,7 @@
     </label>
     <div class="title" id="score-title">PocketScore</div>
     <div class="bar-end">
+    <button class="bar-icon" id="menu-open" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="menu" aria-haspopup="true"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
     <button class="bar-icon" id="focus-toggle" aria-label="Focus: show only the music" title="Focus: show only the music"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="bar-icon" id="settings-open" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M9.94 4.89L10.2 2.57H13.8L14.06 4.89L15.56 5.52L17.4 4.06L19.94 6.6L18.48 8.44L19.11 9.94L21.43 10.2V13.8L19.11 14.06L18.48 15.56L19.94 17.4L17.4 19.94L15.56 18.48L14.06 19.11L13.8 21.43H10.2L9.94 19.11L8.44 18.48L6.6 19.94L4.06 17.4L5.52 15.56L4.89 14.06L2.57 13.8V10.2L4.89 9.94L5.52 8.44L4.06 6.6L6.6 4.06L8.44 5.52Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/></svg></button>
     <button class="bar-icon" id="help" aria-label="How to use PocketScore" title="How to use PocketScore"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.9.7c0 1.6-2.5 2.1-2.5 3.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="17" r="1.15" fill="currentColor"/></svg></button>
@@ -42,6 +43,13 @@
       <option value="continuous_v">Continuous (horizontal)</option>
     </select>
   </header>
+
+  <!-- The menu (12 Dec 2026, after NTUModGod's): Home, and the score that is open. Settings stays on the gear. -->
+  <nav class="menu" id="menu" hidden aria-label="PocketScore">
+    <button class="menu-item" id="menu-home" aria-current="page"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 11.5L12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="menu-text"><span class="menu-name">Home</span><small>Open or start a score</small></span></button>
+    <button class="menu-item" id="menu-score" disabled title="Open a score first"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="menu-text"><span class="menu-name" id="menu-score-name">Your score</span><small id="menu-score-sub">No score open yet</small></span></button>
+    <div class="menu-recent" id="menu-recent" hidden><div class="menu-label">Switch to</div><ul id="menu-recent-list"></ul></div>
+  </nav>
 
   <div class="notesbar" id="notesbar" hidden>
     <div class="tools" role="radiogroup" aria-label="Note tool">
@@ -150,6 +158,13 @@
   <main class="viewer" id="viewer">
     <div class="empty" id="empty">
       <p><strong>Open a MuseScore file (.mscz)</strong> to view and play it, or <strong>a PDF</strong> to read and write on it.</p>
+      <!-- Recent scores (1.1.0): copies kept on this device, filled in by main.ts (recents.ts) -->
+      <section class="recent" id="recent" aria-labelledby="recent-title" hidden>
+        <h2 id="recent-title">Recent scores</h2>
+        <ul class="recent-list" id="recent-list"></ul>
+        <button class="recent-more" id="recent-more" aria-expanded="false" hidden></button>
+        <p class="recent-note" id="recent-note" hidden></p>
+      </section>
       <p class="new-row" id="resume-row" hidden><span class="new-btns"><button class="btn primary" id="resume-score">Continue</button><button class="btn plain" id="resume-drop">Discard</button></span><span class="hint">Your unsaved new score, kept on this device. <button class="resume-more" id="resume-more" aria-expanded="false" aria-controls="resume-list" hidden>2 more</button></span><span class="resume-list" id="resume-list" hidden></span></p>
       <p class="new-row"><button class="btn" id="new-score">New score</button><span class="hint">Or start from a blank page and build it up part by part.</span></p>
       <p class="install" id="install-row" hidden>
@@ -309,6 +324,21 @@
         <input type="checkbox" role="switch" data-set="keepAwake">
       </label>
 
+      <label class="set-row">
+        <span class="set-text"><span class="set-name">Soft limiter</span><span class="set-hint">For scores saved so loud that the sound crackles or peaks. Holds the loudest moments back so they can't clip; other music sounds the same. Turns loud scores down a little.</span></span>
+        <input type="checkbox" role="switch" data-set="softLimiter">
+      </label>
+
+      <h3 class="set-group">Recent scores</h3>
+      <label class="set-row">
+        <span class="set-text"><span class="set-name">Remember recent scores</span><span class="set-hint" data-unavailable="Not available in this browser.">Keeps a copy of each score you open on this device, so you can open it again from Home. Nothing is sent anywhere, and your original file is not changed.</span></span>
+        <input type="checkbox" role="switch" data-set="keepRecents">
+      </label>
+      <div class="set-row">
+        <span class="set-text"><span class="set-name">Kept on this device</span><span class="set-hint" id="recent-usage">Nothing yet.</span></span>
+        <button class="btn small" id="recent-clear" aria-label="Remove all kept copies" disabled>Clear</button>
+      </div>
+
       <h3 class="set-group">Help</h3>
       <label class="set-row">
         <span class="set-text"><span class="set-name">Share anonymous usage counts</span><span class="set-hint" data-unavailable="Not available in this copy.">Tells the maker that the app was opened and for how long, so he knows if it is used. A random number made on this device, never your name, scores, files or notes.</span></span>
@@ -386,9 +416,13 @@
 
   <!-- What's new: shown once after an update (whatsnew.ts), and from Settings > Help -->
   <dialog class="ask news" id="news" aria-labelledby="news-title">
-    <h2 id="news-title">What's new in PocketScore</h2>
+    <header class="news-head">
+      <span class="news-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+      <div class="news-titles"><h2 id="news-title">What's new</h2><p class="news-sub"></p></div>
+      <button class="news-x" id="news-x" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    </header>
     <div class="news-body" tabindex="0"></div>
-    <div class="ask-buttons"><button class="btn primary" id="news-done">Got it</button></div>
+    <footer class="news-foot"><button class="btn primary" id="news-done" autofocus>Got it</button></footer>
   </dialog>
 
   <!-- the owner's hidden usage screen (seven taps on the version line); see usageview.ts -->

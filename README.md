@@ -69,7 +69,7 @@ No app store needed.
   offline with your notes and settings untouched, and says the update needs more storage. Free some
   space, then tap that message to try again.
 - **After an update it tells you what's new.** When an update adds something you can use, a short note
-  appears once, in plain words, saying what it is and how to use it, listed under *New features* or *Quality of life*. Tap **Got it** to close it. People
+  appears once, in plain words, saying what it is and how to use it, listed under *New features* or *Quality of life*, with the notes of earlier updates under *Earlier updates* at the bottom. Tap **Got it** to close it. People
   using PocketScore for the first time don't get it (the tour is for them). Tips on everything PocketScore
   can do are always in **Settings** (the gear), under **Good to know**.
 - **On a version older than 1.0.8?** Those don't update while a score is open. Once, with internet,

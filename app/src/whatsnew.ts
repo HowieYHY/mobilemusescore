@@ -15,7 +15,8 @@
 // Who sees the pop-up:
 //  - someone new to PocketScore: nothing (the tour is for them), and they are marked as up to date;
 //  - a reader from before this existed: what was added since 1.0.38, once;
-//  - after that, only entries newer than the version they last saw.
+//  - after that, only entries newer than the version they last saw, then "Earlier updates" at the bottom: the notes of
+//    the updates before it (newest first, one block per version, so each release needs its RELEASED date).
 // "Last seen" is kept on this device. Never shown in the website's preview.
 
 import * as firstTime from "./firsttime";
@@ -37,6 +38,7 @@ export interface Feature {
 export const RELEASED: Record<string, string> = {
     "1.0.39": "2026-12-05",
     "1.1.0": "2026-12-12",
+    "1.1.1": "2026-12-12",
 };
 
 /** Newest first. */
@@ -46,6 +48,12 @@ export const FEATURES: Feature[] = [
         kind: "polish",
         title: "Soft limiter for very loud scores",
         how: "Some scores are saved so loud that the sound crackles or peaks on a speaker or earbuds. In Settings, turn on Soft limiter to hold back the loudest moments so they can't clip. Other music sounds the same, and it is off until you turn it on, and PocketScore suggests it when a score is that loud.",
+    },
+    {
+        since: "1.1.1",
+        kind: "polish",
+        title: "Earlier updates in What's new",
+        how: "After an update, What's new now lists the notes of the updates before it at the bottom, so you can catch up on what changed.",
     },
     {
         since: "1.1.0",
@@ -176,6 +184,8 @@ function write(version: string): boolean {
 export interface Group {
     heading: string;
     items: Feature[];
+    /** An earlier update's notes, shown under "Earlier updates" at the bottom (heading = that version's line). */
+    earlier?: boolean;
 }
 
 /** Entries as groups, as the pop-up shows them: new features first, then quality of life; the newest
@@ -199,6 +209,19 @@ export function releaseLine(version: string): string {
     const th = d % 100 >= 11 && d % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[d % 10] ?? "th";
     const month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1];
     return `Version ${version} · ${d}${th} ${month} ${y}`;
+}
+
+/** The notes of the updates before the ones just announced (the reader's last-seen version and older), newest
+ *  first, one group per version. Only what a reader can use: there are no back-end entries, and the tips that were
+ *  always there (1.0.0) are not an update. */
+export function earlierUpdates(features: Feature[], upTo: string): Group[] {
+    const byVersion = new Map<string, Feature[]>();
+    for (const f of features) {
+        if (f.since !== "1.0.0" && !f.popupOnly && compareVersions(f.since, upTo) <= 0) {
+            byVersion.set(f.since, [...(byVersion.get(f.since) ?? []), f]);
+        }
+    }
+    return [...byVersion.keys()].sort((a, b) => compareVersions(b, a)).map((v) => ({ heading: releaseLine(v), items: byVersion.get(v)!, earlier: true }));
 }
 
 /**
@@ -228,7 +251,7 @@ export function pending(current: string, embedded: boolean, features: Feature[] 
         write(current); // an update with nothing to announce
         return null;
     }
-    return grouped(fresh);
+    return [...grouped(fresh), ...earlierUpdates(features, last)];
 }
 
 export function markSeen(current: string) {
@@ -252,7 +275,15 @@ export function show(dialog: HTMLDialogElement, groups: Group[], title = "What's
     sub.hidden = !subtitle;
     const body = dialog.querySelector<HTMLElement>(".news-body")!;
     body.replaceChildren();
+    let earlierTold = false;
     for (const g of groups) {
+        if (g.earlier && !earlierTold) {
+            earlierTold = true;
+            const rule = document.createElement("h2");
+            rule.className = "news-earlier";
+            rule.textContent = "Earlier updates";
+            body.append(rule);
+        }
         const h = document.createElement("h3");
         h.textContent = g.heading;
         h.hidden = !g.heading;

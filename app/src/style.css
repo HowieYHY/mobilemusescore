@@ -1628,6 +1628,7 @@ body.pdf .pdf-nav { display: flex; align-items: center; justify-content: center;
 .news-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 20px 6px; overscroll-behavior: contain; }
 .news-body h3 { margin: 0 0 10px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
 .news-body h3[hidden] { display: none; }
+.news .news-body h2.news-earlier { margin: 8px 0 14px; padding-top: 16px; border-top: 1px solid var(--panel-line); font-size: 16px; color: var(--ink); }
 .news-body ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .news-body li { display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border-radius: 14px; background: #f3f5f8; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .news-ico { width: 28px; height: 28px; margin-top: 1px; border-radius: 8px; }

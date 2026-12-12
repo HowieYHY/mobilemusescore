@@ -68,7 +68,7 @@ try {
         check(await shown(page), "a reader from before the pop-up sees it");
         const r = await read(page);
         check(r.heads.join("|") === "New features|Quality of life", `only what is new, no look back (${r.heads.join(" / ")})`);
-        check(r.items[0] === "Open a recent score again" && r.items.includes("A menu to go between Home and your score") && r.items.includes("Read and write on PDFs") && r.items.length === 5, `entries: ${r.items.join(" | ")}`);
+        check(r.items[0] === "Open a recent score again" && r.items.includes("A menu to go between Home and your score") && r.items.includes("Read and write on PDFs") && r.items.length === 6, `entries: ${r.items.join(" | ")}`);
         check(/^Version \d+\.\d+\.\d+ · \d+(st|nd|rd|th) \w+ \d{4}$/.test(await page.textContent("#news .news-sub")), "the header says the version and its date");
         check(!r.items.includes("Practise slowly"), "older tips are not in the pop-up");
         const text = await page.evaluate(() => document.getElementById("news").innerText);
@@ -101,7 +101,26 @@ try {
         const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.0.38" });
         check(await shown(page), "an updated reader sees it");
         const r = await read(page);
-        check(!r.heads.includes("Good to know") && r.items.length === 5 && r.items.includes("Read and write on PDFs"), `only the new entries (${r.items.join(" | ")})`);
+        check(!r.heads.includes("Good to know") && r.items.length === 6 && r.items.includes("Read and write on PDFs"), `only the new entries (${r.items.join(" | ")})`);
+        await context.close();
+    }
+    // updated from 1.1.0: the new entry first, the earlier updates' notes at the bottom (front end only, newest first)
+    {
+        const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.1.0" });
+        check(await shown(page), "a reader on 1.1.0 sees it");
+        const r = await page.evaluate(() => {
+            const body = document.querySelector("#news .news-body");
+            const kids = [...body.children].filter((e) => !e.hidden);
+            return {
+                order: kids.map((e) => e.tagName + ":" + (e.tagName === "UL" ? e.children.length : e.textContent)),
+                top: body.querySelector("li strong")?.textContent,
+            };
+        });
+        check(r.top === "Earlier updates in What's new", `the new entry is first (${r.top})`);
+        const i = r.order.indexOf("H2:Earlier updates");
+        check(i > 0 && /^H3:Version 1\.1\.0 /.test(r.order[i + 1]) && r.order[i + 2] === "UL:3" && /^H3:Version 1\.0\.39 /.test(r.order[i + 3]) && r.order[i + 4] === "UL:1", `"Earlier updates" lists 1.1.0 then 1.0.39 (${r.order.join(" / ")})`);
+        check(!r.order.some((o) => /1\.0\.0/.test(o)), "the always-there tips are not an update");
+        await page.screenshot({ path: process.env.SHOT || "build/whatsnew-earlier.png" });
         await context.close();
     }
     // already up to date

@@ -93,14 +93,27 @@ build, tests, status) before working here.
   (only the screen's *Forget key* and a refused key do, on purpose), and keep `usage-test`'s check that a reload
   keeps the install id and the owner mark. Before a risky database change take a copy:
   `npx wrangler d1 export pocketscore-usage --remote --output <file outside the repo>`.
-- **Every update that gives readers something new to use must add an entry to `FEATURES` in
-  `app/src/whatsnew.ts`** (the user, 7 Dec 2026), so the pop-up after the update tells them: `since` = the
+- **Version numbers** (the user, 12 Dec 2026): the **second** number is for major updates, new features such as
+  the composer, and every one is listed for readers. The **third** number is for small updates and back-end
+  updates; only those a reader can see or use (a polish of something they already use) are listed, and a back-end
+  change gets no entry. The pop-up groups entries as *New features* (`kind: "new"`, the default) and *Quality of
+  life* (`kind: "polish"`), under "What's new" with "Version x.y.z · date" (`RELEASED` in `whatsnew.ts`).
+  Every update that gives readers something new to use adds an entry to `FEATURES` in
+  `app/src/whatsnew.ts` (the user, 7 Dec 2026), so the pop-up after the update tells them: `since` = the
   new version, a short title, and one or two plain sentences on what it is and how to use it (no jargon, no
-  pictures). Bump `app/package.json`'s version in the same change, or it never shows. The pop-up shows only
-  what is new (no look back at older tips); Settings > Help > *Good to know* lists every entry as a tip list,
-  so keep entries worded to be read later too. **Exception:** skip it when the update involves nothing a reader
-  uses directly (the owner's usage counter and tracker, tests, internal fixes, docs); say in the commit or the
-  reply that it was skipped and why.
+  pictures), and the release's date in `RELEASED`. Bump `app/package.json`'s version in the same change, or it
+  never shows. The pop-up shows only what is new (no look back at older tips); Settings > Help > *Good to know*
+  lists every entry as a tip list, so keep entries worded to be read later too. **Exception:** skip it when the
+  update involves nothing a reader uses directly (the owner's usage counter and tracker, tests, internal fixes,
+  docs); say in the commit or the reply that it was skipped and why. The pop-up and Good to know are laid out as
+  NTUModGod's "What's New" (header with icon, version and date; small-caps labels; a rounded card per entry;
+  a full-width button), in PocketScore's own colours (the user, 12 Dec 2026).
+- **The menu** (the user's experiment, 12 Dec 2026, after NTUModGod's site): the button at the top lists **Home**
+  and the open score. Home is the start page shown *over* the open score (never closing it), so the score keeps
+  its place, zoom, notes and mixer; going Home pauses the music and the score's own buttons wait (`inert`). Settings
+  stays on the gear. Later the Home page may hold more (the user's idea); add things to the menu and Home, not
+  as extra rows on the top bar.
+- **Recent scores** (the user, 12 Dec 2026): Home lists scores opened before (copies in IndexedDB, newest 12 or 50 MB, 3 shown then *Show all*, × removes), so readers needn't press Open score each time. Settings has *Remember recent scores* and *Clear*. Never in the Reso preview. The README must say plainly the copies stay on the device, nothing is sent, and the original file is never changed.
 - **Every new or changed feature updates the tour and the README**, without being asked: a tour step
   (`tour` steps in `main.ts`) for any new control, and the README's user guide. The user's standing
   request (10 Oct 2026).
@@ -127,6 +140,26 @@ build, tests, status) before working here.
   The Claude-in-Chrome tool can only make GIFs.
 
 ## Lessons learnt
+
+- **A new screen must be checked against every automatic behaviour** (12 Dec 2026): Home over an open score was
+  tested only by tapping. Left alone, the auto-focus timer (which only asked "is a score open?") switched Focus
+  on over Home, hid the top bar and left Home the wrong size, with the score showing through (the user's phone
+  screenshot). Rule: a new view or state is added to the guards of every timer, key handler and automatic mode
+  (`scheduleAutoFocus`, `enterFocus`, page keys), and its test leaves the screen alone long enough for them to
+  fire (`menu-home-cycle-test.mjs`). Two pages starts Focus by itself by design: a test of the menu leaves
+  Focus first. Place an overlay by layout offsets, not `getBoundingClientRect` (the Focus glide skews it).
+- **"The sound peaks" can be the score, not the engine** (12 Dec 2026, a choir score with a saved master of +12 dB and
+  a drum part at +11.3 dB): the float render peaked at +22.9 dBFS, 22 % of samples over full scale, and desktop
+  MuseScore 4.7.4's own export of the same file did the same (+22.7 dBFS, 22.6 %). Rule: before suspecting the
+  engine, render the score both ways and compare peak and clipped share (`scripts/peak-check.mjs`; desktop:
+  `MuseScore4.exe -o out.wav score.mscz`, `peak-check.mjs --wav-stats out.wav`), then read the score's own
+  `audiosettings.json` (master and part volumes).
+
+- **`[hidden] { display: none !important }` can't be undone from the style sheet** (12 Dec 2026): showing the start
+  page over an open score with `body.home #empty { display: block }` did nothing, because style.css line 474 forces
+  hidden elements off. Rule: show or hide such an element with its `hidden` property, and check what a new view
+  does with `getComputedStyle` before looking at screenshots. Also: the page's HTML exists before the app's code
+  runs, so a test that sets a file input at once is ignored; wait for the status to say "Ready" first.
 
 - **A test run with no server up is not a failing test, and the runner recorded it as one** (5 Dec 2026): four
   tests that need the dev server (:5180) or the built copy (:4173) were run without them, `tests.mjs run`

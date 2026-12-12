@@ -447,11 +447,11 @@
     "date": "2026-12-06"
   },
   "whatsnew-test": {
-    "streak": 2,
+    "streak": 4,
     "last": "pass",
-    "commit": "bbea125+changes",
-    "passCommit": "bbea125",
-    "date": "2026-12-06"
+    "commit": "3212bbc+changes",
+    "passCommit": "3212bbc",
+    "date": "2026-12-12"
   },
   "tap-new-note-test": {
     "streak": 2,
@@ -473,5 +473,40 @@
     "commit": "e1ef542+changes",
     "passCommit": "e1ef542",
     "date": "2026-12-09"
+  },
+  "menu-home-test": {
+    "streak": 3,
+    "last": "pass",
+    "commit": "3212bbc+changes",
+    "passCommit": "3212bbc",
+    "date": "2026-12-12"
+  },
+  "menu-home-cycle-test": {
+    "streak": 1,
+    "last": "pass",
+    "commit": "3212bbc+changes",
+    "passCommit": "3212bbc",
+    "date": "2026-12-12"
+  },
+  "recents-test": {
+    "streak": 2,
+    "last": "pass",
+    "commit": "3212bbc+changes",
+    "passCommit": "3212bbc",
+    "date": "2026-12-12"
+  },
+  "limiter-test": {
+    "streak": 1,
+    "last": "pass",
+    "commit": "3212bbc+changes",
+    "passCommit": "3212bbc",
+    "date": "2026-12-12"
+  },
+  "loud-suggest-test": {
+    "streak": 1,
+    "last": "pass",
+    "commit": "3212bbc+changes",
+    "passCommit": "3212bbc",
+    "date": "2026-12-12"
   }
 }

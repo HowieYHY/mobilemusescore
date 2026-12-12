@@ -36,7 +36,10 @@ return {
     }],
     define: { __APP_VERSION__: JSON.stringify(pkg.version) },
     worker: { format: "es" },
-    server: { host: true },
+    // allowedHosts: the remote test copy is reached by a tunnel's own name (scripts/remote-test.mjs); this only
+    // affects the dev and preview servers, never the published build.
+    server: { host: true, allowedHosts: true },
+    preview: { allowedHosts: true },
     build: { target: "es2022", assetsInlineLimit: 0 },
 };
 });

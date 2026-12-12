@@ -1612,12 +1612,125 @@ body.pdf .pdf-nav { display: flex; align-items: center; justify-content: center;
   body.pdf .transport { display: flex; padding-top: 10px; }
 }
 
-/* What's new: a list that scrolls inside the box, so a long one never pushes the button off the screen */
-.news { width: min(460px, calc(100vw - 32px)); }
-.news-body { max-height: min(60vh, 460px); overflow-y: auto; margin: 0 -8px 16px; padding: 0 8px; overscroll-behavior: contain; }
-.news-body h3 { margin: 14px 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
-.news-body h3:first-child { margin-top: 0; }
-.news-body ul { list-style: none; margin: 0; padding: 0; }
-.news-body li { padding: 9px 0; border-top: 1px solid rgba(16, 24, 36, 0.1); font-size: 15px; line-height: 1.45; color: var(--ink-2); }
-.news-body li:first-child { border-top: 0; }
-.news-body li strong { display: block; color: var(--ink); margin-bottom: 2px; }
+/* What's new and Good to know, laid out as the NTUModGod site's "What's New": a header (icon, title, version and
+   date, close), a label for each kind, a rounded card for each entry, a full-width button. The box scrolls
+   inside, so a long list never pushes the button off the screen. */
+.news { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; }
+.news[open] { display: flex; flex-direction: column; }
+.news-head { display: flex; align-items: center; gap: 14px; padding: 18px 18px 16px 20px; border-bottom: 1px solid var(--panel-line); }
+.news-icon, .news-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--accent); background: rgba(30, 106, 208, 0.12); }
+.news-icon { width: 44px; height: 44px; border-radius: 12px; }
+.news-titles { flex: 1; min-width: 0; }
+.news .news-titles h2 { margin: 0; font-size: 19px; line-height: 1.25; }
+.news .news-sub { margin: 2px 0 0; font-size: 13.5px; line-height: 1.3; color: var(--ink-2); }
+.news-x { appearance: none; flex: none; width: 40px; height: 40px; margin: -4px -6px -4px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation; }
+.news-x:hover, .news-x:active { background: rgba(16, 24, 36, 0.07); color: var(--ink); }
+.news-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 20px 6px; overscroll-behavior: contain; }
+.news-body h3 { margin: 0 0 10px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.news-body h3[hidden] { display: none; }
+.news-body ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.news-body li { display: flex; gap: 12px; align-items: flex-start; padding: 13px 14px; border-radius: 14px; background: #f3f5f8; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.news-ico { width: 28px; height: 28px; margin-top: 1px; border-radius: 8px; }
+.news-body li > div { min-width: 0; }
+.news-body li strong { color: var(--ink); font-weight: 700; }
+.news-body li strong[data-stop]::after { content: "."; }
+.news-foot { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--panel-line); }
+.news-foot .btn { width: 100%; justify-content: center; min-height: 46px; border-radius: 12px; font-size: 16px; font-weight: 600; }
+
+/* The menu (12 Dec 2026, after NTUModGod's): a list under the top bar, on every screen size */
+.menu {
+  position: fixed;
+  z-index: 30;
+  right: 8px;
+  width: min(300px, calc(100vw - 16px));
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--chrome);
+  color: var(--text-on-chrome);
+  border: 1px solid var(--chrome-line);
+  box-shadow: 0 12px 32px rgba(16, 24, 36, 0.35);
+}
+.menu[hidden] { display: none; }
+.menu-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.menu-item:hover, .menu-item:active { background: var(--chrome-2); }
+.menu-item[aria-current="page"] { background: rgba(91, 156, 242, 0.18); }
+.menu-item[aria-current="page"] svg { color: var(--accent-bright); }
+.menu-item:disabled { opacity: 0.5; cursor: default; }
+.menu-item:disabled:hover { background: none; }
+.menu-item svg { flex: none; }
+.menu-text { display: flex; flex-direction: column; min-width: 0; }
+.menu-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-text small { font-size: 12.5px; color: rgba(244, 246, 248, 0.7); }
+.menu-recent { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--chrome-line); }
+.menu-recent[hidden] { display: none; }
+.menu-label { padding: 2px 12px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(244, 246, 248, 0.6); }
+.menu-recent ul { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
+.menu-recent .menu-item { min-height: 48px; }
+.embedded #menu-open, .embedded .menu { display: none; }
+
+/* Home over an open score: the start page covers the score without closing it, so the score keeps its
+   place, zoom, notes and mixer. Placed over the score area by main.ts; the score's own buttons wait. */
+body.home #empty {
+  display: block;
+  position: fixed;
+  z-index: 6;
+  margin: 0;
+  max-width: none;
+  overflow-y: auto;
+  background: var(--bg);
+  padding: clamp(20px, 6vh, 64px) max(20px, calc((100% - 460px) / 2)) 24px;
+}
+body.home .zoom, body.home .scroller { visibility: hidden; }
+body.home :is(#save, #notes-toggle, #edit-toggle, #view-mode, #focus-toggle) { opacity: 0.45; }
+/* no bottom bar on Home: it only holds the score's own controls (the user: an empty dark band looked ugly) */
+body.home #transport { display: none; }
+/* the bar keeps its height and shape; only the words change */
+body.home .topbar .title { position: relative; color: transparent; }
+body.home .topbar .title::before { content: "PocketScore"; position: absolute; left: 2px; top: 0; color: var(--text-on-chrome); }
+
+/* Recent scores on the start page (1.1.0): one list, a row for each score. The page is centred; the list reads from the left. */
+.recent { margin: 22px 0 6px; text-align: left; }
+.recent[hidden] { display: none; }
+.recent h2 { margin: 0 0 8px 2px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.recent-list { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--panel-line); border-radius: 12px; overflow: hidden; }
+.recent-item { display: flex; align-items: stretch; }
+.recent-item + .recent-item { border-top: 1px solid var(--panel-line); }
+.recent-open {
+  appearance: none; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
+  padding: 10px 4px 10px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; touch-action: manipulation;
+}
+.recent-open:hover, .recent-open:active { background: #f3f5f8; }
+.recent-thumb {
+  flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  width: 38px; height: 50px; border-radius: 4px; border: 1px solid var(--panel-line); background: #fff; color: var(--ink-2);
+}
+.recent-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.recent-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.recent-title { font-size: 15px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-meta { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-meta .now { color: var(--accent); font-weight: 600; }
+.recent-x {
+  appearance: none; flex: none; width: 48px; border: 0; background: none; color: var(--ink-2);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation;
+}
+.recent-x:hover, .recent-x:active { background: #f3f5f8; color: var(--ink); }
+.recent-more { appearance: none; margin: 6px 0 0 2px; padding: 8px 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation; }
+.recent-note { margin: 6px 2px 0; font-size: 13px; color: var(--warn); }
+.recent-note[hidden] { display: none; }

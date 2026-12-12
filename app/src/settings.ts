@@ -17,6 +17,8 @@ export interface Settings {
     keepAwake: boolean;        // the screen stays on while playing
     pairSwipeTwo: boolean;     // Two pages: a swipe turns both pages (off: it moves on by one)
     shareUsage: boolean;       // the anonymous count of visits goes to the maker (usage.ts)
+    softLimiter: boolean;      // a limiter on the output, for scores saved so loud they clip (off: as before)
+    keepRecents: boolean;      // a copy of each score opened is kept on this device for the Recent scores list (recents.ts)
     soundDelayMs: number;      // the score is shown this much later than the device says (Bluetooth reports its delay wrongly)
 }
 
@@ -34,6 +36,8 @@ export const DEFAULTS: Readonly<Settings> = {
     pairSwipeTwo: false,
     soundDelayMs: 0,
     shareUsage: true,
+    softLimiter: false,
+    keepRecents: true,
 };
 
 const KEY = "pocketscore.settings";

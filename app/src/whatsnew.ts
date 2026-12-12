@@ -1,10 +1,16 @@
 // "What's new": what an update added, shown once after it, in plain words: what it is and how to use it.
 // The same entries, with the handy things that were always there, are the "Good to know" list in Settings.
 //
-// HOW TO ADD TO IT: every release that gives readers something new to use adds an entry to the top of
-// FEATURES, with `since` set to that release's version (app/package.json). Nothing else is needed: a reader
-// who updates sees the entries newer than the version they last saw. (An entry with `since: "1.0.0"` is a tip
-// about something that was always there: it is only in Settings.)
+// VERSION NUMBERS (the owner, 12 Dec 2026): the second number is for major updates, new features such as the
+// composer; every such update is listed here (kind "new"). The third number is for small and back-end
+// updates: only those a reader can see or use (a polish of something they already use) are listed (kind
+// "polish"); a back-end change, the usage counter, tests, docs and internal fixes get no entry at all.
+//
+// HOW TO ADD TO IT: every release that gives readers something to use or notice adds an entry to the top of
+// FEATURES, with `since` set to that release's version (app/package.json), `kind` ("new" by default, or
+// "polish"), and the release's date in RELEASED below. A reader who updates sees the entries newer than the
+// version they last saw. (An entry with `since: "1.0.0"` is a tip about something that was always there: it
+// is only in Settings.)
 //
 // Who sees the pop-up:
 //  - someone new to PocketScore: nothing (the tour is for them), and they are marked as up to date;
@@ -22,10 +28,35 @@ export interface Feature {
     how: string;
     /** Only for the pop-up, not the Settings list (e.g. the pointer to that list). */
     popupOnly?: boolean;
+    /** "new": a feature (a major update); "polish": a small improvement to something readers already use.
+     *  The pop-up lists them under "New features" and "Quality of life". Default "new". */
+    kind?: "new" | "polish";
 }
+
+/** When each version went out (ISO date), for the pop-up's "Version 1.1.0 · 12th December 2026". */
+export const RELEASED: Record<string, string> = {
+    "1.0.39": "2026-12-05",
+    "1.1.0": "2026-12-12",
+};
 
 /** Newest first. */
 export const FEATURES: Feature[] = [
+    {
+        since: "1.1.0",
+        kind: "polish",
+        title: "Soft limiter for very loud scores",
+        how: "Some scores are saved so loud that the sound crackles or peaks on a speaker or earbuds. In Settings, turn on Soft limiter to hold back the loudest moments so they can't clip. Other music sounds the same, and it is off until you turn it on, and PocketScore suggests it when a score is that loud.",
+    },
+    {
+        since: "1.1.0",
+        title: "Open a recent score again",
+        how: "On Home, the Recent scores list shows the scores you opened before. Tap one to open it again without choosing the file. The menu at the top also lists your latest scores under Switch to, so you can change score without going Home. PocketScore keeps a copy of each one on this device, and the × takes it off the list. Settings can turn this off.",
+    },
+    {
+        since: "1.1.0",
+        title: "A menu to go between Home and your score",
+        how: "Tap the menu button at the top. Home is the start page, where you open or start a score. Your score is kept just as you left it, so tap its name in the menu to go back to it. The music pauses when you go to Home.",
+    },
     {
         since: "1.0.39",
         title: "Read and write on PDFs",
@@ -147,18 +178,27 @@ export interface Group {
     items: Feature[];
 }
 
-/** Entries as groups: each version's new things, then what was there from the start. */
-export function grouped(features: Feature[], current: string): Group[] {
-    const groups: Group[] = [];
-    const versions = [...new Set(features.map((f) => f.since))].sort((a, b) => compareVersions(b, a));
-    for (const v of versions) {
-        const items = features.filter((f) => f.since === v);
-        groups.push({
-            heading: v === current ? "New in this version" : `New in ${v}`,
-            items,
-        });
+/** Entries as groups, as the pop-up shows them: new features first, then quality of life; the newest
+ *  version's entries first within each. */
+export function grouped(features: Feature[]): Group[] {
+    const order = (a: Feature, b: Feature) => compareVersions(b.since, a.since);
+    const groups: Group[] = [
+        { heading: "New features", items: features.filter((f) => (f.kind ?? "new") === "new").sort(order) },
+        { heading: "Quality of life", items: features.filter((f) => f.kind === "polish").sort(order) },
+    ];
+    return groups.filter((g) => g.items.length);
+}
+
+/** "Version 1.1.0 · 12th December 2026" (just the version when its date isn't known). */
+export function releaseLine(version: string): string {
+    const iso = RELEASED[version];
+    if (!iso) {
+        return `Version ${version}`;
     }
-    return groups;
+    const [y, m, d] = iso.split("-").map(Number);
+    const th = d % 100 >= 11 && d % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[d % 10] ?? "th";
+    const month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1];
+    return `Version ${version} · ${d}${th} ${month} ${y}`;
 }
 
 /**
@@ -188,7 +228,7 @@ export function pending(current: string, embedded: boolean, features: Feature[] 
         write(current); // an update with nothing to announce
         return null;
     }
-    return grouped(fresh, current);
+    return grouped(fresh);
 }
 
 export function markSeen(current: string) {
@@ -200,9 +240,16 @@ export function goodToKnow(): Group[] {
     return [{ heading: "", items: FEATURES.filter((f) => !f.popupOnly) }];
 }
 
-/** Fills the dialog and opens it; resolves when it is closed. */
-export function show(dialog: HTMLDialogElement, groups: Group[], title = "What's new in PocketScore"): Promise<void> {
+const SPARKLE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+
+/** Fills the dialog and opens it; resolves when it is closed. The layout follows the NTUModGod site's
+ *  "What's New": a header (icon, title, version and date, close), a label for each kind, a rounded card for
+ *  each entry (bold title, then what it is), and a full-width button. */
+export function show(dialog: HTMLDialogElement, groups: Group[], title = "What's new", subtitle = ""): Promise<void> {
     dialog.querySelector("h2")!.textContent = title;
+    const sub = dialog.querySelector<HTMLElement>(".news-sub")!;
+    sub.textContent = subtitle;
+    sub.hidden = !subtitle;
     const body = dialog.querySelector<HTMLElement>(".news-body")!;
     body.replaceChildren();
     for (const g of groups) {
@@ -212,11 +259,19 @@ export function show(dialog: HTMLDialogElement, groups: Group[], title = "What's
         const list = document.createElement("ul");
         for (const f of g.items) {
             const li = document.createElement("li");
+            const icon = document.createElement("span");
+            icon.className = "news-ico";
+            icon.innerHTML = SPARKLE; // a fixed picture, no text from anywhere else
+            const text = document.createElement("div");
             const t = document.createElement("strong");
             t.textContent = f.title;
+            if (!/[.?!]$/.test(f.title)) {
+                t.dataset.stop = ""; // a full stop after the title, drawn by the style
+            }
             const p = document.createElement("span");
             p.textContent = f.how;
-            li.append(t, p);
+            text.append(t, " ", p);
+            li.append(icon, text);
             list.append(li);
         }
         body.append(h, list);

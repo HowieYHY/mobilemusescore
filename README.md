@@ -69,7 +69,7 @@ No app store needed.
   offline with your notes and settings untouched, and says the update needs more storage. Free some
   space, then tap that message to try again.
 - **After an update it tells you what's new.** When an update adds something you can use, a short note
-  appears once, in plain words, saying what it is and how to use it. Tap **Got it** to close it. People
+  appears once, in plain words, saying what it is and how to use it, listed under *New features* or *Quality of life*. Tap **Got it** to close it. People
   using PocketScore for the first time don't get it (the tour is for them). Tips on everything PocketScore
   can do are always in **Settings** (the gear), under **Good to know**.
 - **On a version older than 1.0.8?** Those don't update while a score is open. Once, with internet,
@@ -87,6 +87,8 @@ No app store needed.
 | To… | Do this |
 | --- | --- |
 | Open a score | Tap **Open score**, choose a `.mscz` file |
+| Go to the start page and back | Tap the **menu** button (three lines) at the top. **Home** is the start page, where you open or start a score. Your score is kept just as you left it: open the menu again and tap its name to go back. The music pauses when you go Home |
+| Open a score you opened before | On the start page (menu → **Home**), **Recent scores** lists the scores you've opened, newest first, with a small picture of the first page and when you opened it. Tap one to open it again; **Show all** lists the rest; **×** forgets one. With a score open, the **menu** also lists your latest other scores under **Switch to**: tap one to change score without going Home. PocketScore keeps a copy of each on this device (up to 12 scores or 50 MB, the oldest go first). The copy stays on this device, nothing is sent anywhere, and your original file is never changed |
 | Open a score from another app (Android) | In **Files**, tap ⋮ beside the score, then **Share**, **PocketScore** |
 | Play / pause | Tap **▶** / **❚❚** |
 | Start from a note | Tap the note |
@@ -309,6 +311,9 @@ every score. Until you change them, PocketScore works as described above.
 | **Two pages: a swipe turns both** | In *Two pages*, each swipe shows the next two pages (1-2, then 3-4). Off: it moves on one page, the right page going to the left (1-2, then 2-3) |
 | **Follow the music** | The score moves along as it plays. Off: it stays where you put it |
 | **Keep the screen on while playing** | The screen doesn't dim or lock in the middle of a piece |
+| **Soft limiter** | Off at first. Some scores are saved so loud (a high master or part volume in the file) that the sound clips, and desktop MuseScore's own export clips the same way. On, the loudest moments are held back so they can't pass full scale; quieter music is unchanged. Turns such scores down a little. If a score clips while it plays, PocketScore says so once in the line at the top and you can tap it to turn the limiter on |
+| **Remember recent scores** | On at first. Keeps a copy of each score you open on this device so you can open it again from Home. Off: nothing is kept (it asks whether to remove the copies already kept) |
+| **Kept on this device**, *Clear* | Shows how many scores and how much space the copies use; **Clear** removes them all |
 | **Good to know**, *Show* | Tips on what PocketScore can do and how to use it, including what recent updates added |
 | **Share anonymous usage counts** | On at first. Sends the anonymous count of visits described under *Good to know* (a random number, the version, how long the app was open and how long music played; no scores, files or notes). Off: nothing is sent |
 | **Playback report**, *Send* | If the music stutters or lags, a tapped note sounds odd, or a page of the score stays blank, tap **Send** soon after. Your phone's share menu opens, and the report is also copied, so you can paste it into a [GitHub issue](https://github.com/HowieYHY/mobilemusescore/issues) or a message. It tells how the device kept up during your recent plays, taps on notes and page drawing: times, score names and the device's own figures, never your notes or files. It works offline and later too: the log stays on the device after the app is closed. Please add what you were doing and whether battery saver was on or the phone was warm, which apps can't see |

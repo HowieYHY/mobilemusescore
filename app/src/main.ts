@@ -1,5 +1,6 @@
 // first: decides whether this is someone's first visit before anything else saves data
 import { editDraft, type EditDraft } from "./editdraft";
+import { recents, thumbnailOf, type RecentMeta } from "./recents";
 import { CLEFS, KEYS, TIMES, buildScore, type LineChoice } from "./newscore";
 import { CLICK_HZ, CLICK_SECS, SAMPLE_RATE, decodeTo16k, findNotes, removeClicks, toGrid, trackPitch, type GridNote, type SungNote } from "./voice/transcribe";
 import * as firstTime from "./firsttime";
@@ -133,6 +134,7 @@ $("version").textContent = "PocketScore " + __APP_VERSION__;
 
 const engine = new Engine();
 engine.extraLatency = settings.soundDelayMs / 1000;
+engine.limiter = settings.softLimiter;
 // The sound queue this device turned out to need is kept, so a device that stuttered once doesn't
 // stutter again at the start of every visit (nothing is kept in the website's preview).
 const QUEUE_KEY = "pocketscore.queue";
@@ -1611,6 +1613,41 @@ document.addEventListener("visibilitychange", () => {
 // A gap in the sound: the audio engine already keeps more ready from now on;
 // say so once per score, so a stutter isn't a mystery
 let stutterTold = false;
+// A score saved so loud that it clips (desktop MuseScore's export of it does too): suggest the soft limiter once per
+// score, in the status line (tap to turn it on), never a pop-up over the music. Not in the website preview.
+const ASKED_KEY = "pocketscore.limiterAsked";
+function limiterAsked(): string[] {
+    try {
+        const v = JSON.parse(localStorage.getItem(ASKED_KEY) || "[]");
+        return Array.isArray(v) ? v : [];
+    } catch (err) {
+        return [];
+    }
+}
+function turnOnLimiter() {
+    settings.softLimiter = true;
+    saveSettings(settings, !embedded);
+    engine.limiter = true;
+    showSettings();
+    setStatus("Soft limiter is on. You can turn it off in Settings.", "info", 6000);
+}
+engine.on("loud", () => {
+    const key = state.scoreKey;
+    if (embedded || settings.softLimiter || !state.playing || !key || limiterAsked().includes(key)) {
+        return;
+    }
+    if (!ui.status.hidden) {
+        return; // another message is up: told again in a couple of seconds if it is still loud
+    }
+    try {
+        localStorage.setItem(ASKED_KEY, JSON.stringify([...limiterAsked(), key].slice(-40)));
+    } catch (err) {
+        // not kept: it may be offered again next time
+    }
+    setStatus("This score is so loud that the sound may crackle. Tap here to turn on the soft limiter.", "info", 20000);
+    ui.status.classList.add("action");
+    ui.status.onclick = turnOnLimiter;
+});
 engine.on("stutter", (e) => {
     if (!embedded && e.target > 0) {
         try {
@@ -2391,7 +2428,7 @@ function glideViewer(fromTop: number) {
 }
 
 async function enterFocus(fullscreen = true) {
-    if (state.focus || focusStarting || !state.score) {
+    if (state.focus || focusStarting || !state.score || homeShown) { // never on the start page, with or without a score behind it
         return;
     }
     if (notes.active) {
@@ -2497,17 +2534,19 @@ function leaveFocus() {
 // Not while something is in use: a panel, notes, the tour or a question. Without the reader's tap it
 // can't go full screen, so it hides PocketScore's own bars only.
 let autoFocusTimer = 0;
+// the start page is shown over the open score (the menu, below): no Focus, no page keys, nothing playing
+let homeShown = false;
 function scheduleAutoFocus() {
     clearTimeout(autoFocusTimer);
     // Not under test automation (navigator.webdriver, never set for a reader), where pauses longer
     // than 4 s would hide the controls the tests tap next; focus-test.mjs turns it on.
-    if (!state.score || state.focus || embedded || !settings.autoFocus || (navigator.webdriver && !(window as any).app?.testAutoFocus)) {
+    if (!state.score || homeShown || state.focus || embedded || !settings.autoFocus || (navigator.webdriver && !(window as any).app?.testAutoFocus)) {
         return;
     }
     autoFocusTimer = window.setTimeout(autoFocus, 1000 * (state.playing ? settings.focusPlayingSecs : settings.focusStoppedSecs));
 }
 function autoFocus() {
-    if (!state.score || state.focus) {
+    if (!state.score || state.focus || homeShown) {
         return;
     }
     if (layers.length || notes.active || tour.open || ui.ask.open || document.hidden || focusStarting) {
@@ -2890,7 +2929,7 @@ function closeLoop() {
 // Opening one while another is open takes over its Back entry: closing the
 // other through history first happened later and closed the new one instead
 function openSheet(close: () => void) {
-    openOneOf(close, [closeSounds, closeMixer, closeSpeed, closeLoop, closeSettings].filter((c) => c !== close));
+    openOneOf(close, [closeSounds, closeMixer, closeSpeed, closeLoop, closeSettings, closeMenu].filter((c) => c !== close));
 }
 for (const s of sheets) {
     s.open.onclick = () => {
@@ -2934,7 +2973,8 @@ function placeSettings() {
     }
     const bar = document.querySelector<HTMLElement>(".topbar")!;
     const top = bar.offsetTop + bar.offsetHeight;
-    const bottom = $("transport").offsetTop;
+    const bar2 = $("transport");
+    const bottom = bar2.offsetHeight ? bar2.offsetTop : document.body.clientHeight; // no bottom bar on Home
     ui.settings.style.top = top + "px";
     ui.settings.style.maxHeight = Math.max(120, bottom - top) + "px";
 }
@@ -2957,12 +2997,331 @@ ui.settingsOpen.onclick = () => {
 ui.settingsClose.onclick = () => closeLayer(closeSettings);
 $("settings-back").onclick = () => closeLayer(closeSettings);
 
+// ---------------------------------------------------------------- menu: Home and the open score
+
+// The menu button (the owner's experiment, 12 Dec 2026, after NTUModGod's): Home is the start page. With a
+// score open it is shown over the score instead of closing it, so the score keeps its place, zoom, notes and
+// mixer, and "Your score" in the menu goes back to it. Going Home pauses the music (nothing plays unseen);
+// the panels and Notes/Edit close as they do with Back. Opening a score from Home shows that score.
+const menuEl = $("menu");
+const menuOpen = $<HTMLButtonElement>("menu-open");
+const SCORE_CONTROLS = ["save", "notes-toggle", "edit-toggle", "view-mode", "focus-toggle", "transport"];
+
+function updateMenu() {
+    const has = !!state.score;
+    const onHome = homeShown || !has;
+    $("menu-home").setAttribute("aria-current", onHome ? "page" : "false");
+    const scoreItem = $<HTMLButtonElement>("menu-score");
+    scoreItem.disabled = !has;
+    scoreItem.title = has ? "" : "Open a score first";
+    scoreItem.setAttribute("aria-current", has && !onHome ? "page" : "false");
+    $("menu-score-name").textContent = has ? ui.title.textContent || "Your score" : "Your score";
+    $("menu-score-sub").textContent = !has ? "No score open yet" : onHome ? "Back to where you were" : "Showing now";
+}
+
+/** The start page covers exactly the score's area. */
+function placeHome() {
+    if (!homeShown) {
+        return;
+    }
+    // layout offsets, not the screen box: that includes the glide the bars' coming and going puts on the score
+    // (the body is pinned to the screen, so these are screen positions)
+    const v = ui.viewer;
+    Object.assign(ui.empty.style, { left: v.offsetLeft + "px", top: v.offsetTop + "px", width: v.offsetWidth + "px", height: v.offsetHeight + "px" });
+}
+new ResizeObserver(placeHome).observe(ui.viewer);
+window.addEventListener("resize", placeHome);
+window.visualViewport?.addEventListener("resize", placeHome);
+
+function setHome(on: boolean) {
+    on = on && !!state.score;
+    if (on !== homeShown) {
+        homeShown = on;
+        if (on) {
+            if (state.playing) {
+                void engine.pause();
+            }
+            while (layers.length) {
+                closeLayer(layers[layers.length - 1]);
+            }
+            void showResume();
+            void showRecent();
+            clearTimeout(autoFocusTimer); // Focus never starts on the start page
+            ui.empty.hidden = false; // (the page's own [hidden] rule can't be overridden from the style sheet)
+        } else {
+            ui.empty.hidden = !!state.score;
+            scheduleAutoFocus();
+            ui.empty.style.left = ui.empty.style.top = ui.empty.style.width = ui.empty.style.height = "";
+        }
+        document.body.classList.toggle("home", on);
+        $("open-label").classList.toggle("primary", on); // as on the start page
+        for (const id of SCORE_CONTROLS) {
+            $(id).toggleAttribute("inert", on);
+        }
+        placeHome();
+        if (on) {
+            ui.empty.scrollTop = 0;
+        }
+    }
+    updateMenu();
+}
+
+function closeMenu() {
+    menuEl.hidden = true;
+    menuOpen.setAttribute("aria-expanded", "false");
+}
+// under the top bar, measured where it is now (as Settings is: the bar's height changes with the width)
+function placeMenu() {
+    if (menuEl.hidden) {
+        return;
+    }
+    const bar = document.querySelector<HTMLElement>(".topbar")!;
+    menuEl.style.top = bar.offsetTop + bar.offsetHeight + 4 + "px";
+}
+new ResizeObserver(placeMenu).observe(document.querySelector<HTMLElement>(".topbar")!, { box: "border-box" });
+window.addEventListener("resize", placeMenu);
+window.visualViewport?.addEventListener("resize", placeMenu);
+menuOpen.onclick = () => {
+    if (!menuEl.hidden) {
+        closeLayer(closeMenu);
+        return;
+    }
+    updateMenu();
+    void fillMenuRecents();
+    menuEl.hidden = false;
+    placeMenu();
+    menuOpen.setAttribute("aria-expanded", "true");
+    openSheet(closeMenu);
+};
+// The latest other scores, so one can be switched to from the menu without going Home (the same copies as Home's list)
+const MENU_RECENT_SHOWN = 4;
+async function fillMenuRecents() {
+    const box = $("menu-recent");
+    if (!recentsOn()) {
+        box.hidden = true;
+        return;
+    }
+    const others = (await recents.list()).filter((m) => !(state.score && m.key === state.scoreKey)).slice(0, MENU_RECENT_SHOWN);
+    box.hidden = !others.length;
+    $("menu-recent-list").replaceChildren(...others.map((m) => {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.className = "menu-item";
+        b.innerHTML = '<span class="menu-text"><span class="menu-name"></span><small></small></span>';
+        b.querySelector(".menu-name")!.textContent = m.title || m.name;
+        b.querySelector("small")!.textContent = ago(m.openedAt);
+        b.onclick = () => {
+            closeLayer(closeMenu);
+            void openRecent(m);
+        };
+        li.append(b);
+        return li;
+    }));
+}
+$("menu-home").onclick = () => {
+    closeLayer(closeMenu);
+    setHome(true);
+};
+$("menu-score").onclick = () => {
+    closeLayer(closeMenu);
+    setHome(false);
+};
+// a tap away from the menu closes it; so does Escape
+document.addEventListener("pointerdown", (e) => {
+    if (!menuEl.hidden && !menuEl.contains(e.target as Node) && !menuOpen.contains(e.target as Node)) {
+        closeLayer(closeMenu);
+    }
+}, true);
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menuEl.hidden) {
+        closeLayer(closeMenu);
+        menuOpen.focus();
+    }
+});
+
+// ---------------------------------------------------------------- recent scores
+
+// A copy of each score or PDF opened is kept on this device (recents.ts), and the start page lists them, newest first,
+// so a score can be opened again without Open score. Off in the Reso preview (nothing is kept there) and with the
+// setting off. Opening one goes through the same questions as Open score (unsaved changes) and the same serial queue.
+const recentUi = { box: $("recent"), list: $("recent-list"), more: $<HTMLButtonElement>("recent-more"), note: $("recent-note") };
+const RECENT_SHOWN = 3;
+let recentAll = false;      // "Show all" pressed
+let recentProblem = "";     // why the last copy wasn't kept, said under the list
+const thumbUrls: string[] = [];
+
+function recentsOn() {
+    return !embedded && settings.keepRecents && recents.available();
+}
+
+function ago(t: number): string {
+    const m = Math.round((Date.now() - t) / 60000);
+    if (m < 1) {
+        return "just now";
+    }
+    if (m < 60) {
+        return `${m} min ago`;
+    }
+    const h = Math.round(m / 60);
+    if (h < 24) {
+        return h === 1 ? "1 hour ago" : `${h} hours ago`;
+    }
+    const d = Math.round(h / 24);
+    if (d === 1) {
+        return "yesterday";
+    }
+    return d < 7 ? `${d} days ago` : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+const sizeText = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+const NOTE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm11-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PDF_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CLOSE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+function recentRow(m: RecentMeta): HTMLLIElement {
+    const current = !!state.score && m.key === state.scoreKey;
+    const li = document.createElement("li");
+    li.className = "recent-item";
+    const open = document.createElement("button");
+    open.className = "recent-open";
+    open.setAttribute("aria-label", current ? `Back to “${m.title}”` : `Open “${m.title}”`);
+    const pic = document.createElement("span");
+    pic.className = "recent-thumb";
+    if (m.thumb) {
+        const img = document.createElement("img");
+        const url = URL.createObjectURL(new Blob([m.thumb.data], { type: m.thumb.type }));
+        thumbUrls.push(url);
+        img.src = url;
+        img.alt = "";
+        pic.append(img);
+    } else {
+        pic.innerHTML = m.kind === "pdf" ? PDF_ICON : NOTE_ICON;
+    }
+    const text = document.createElement("span");
+    text.className = "recent-text";
+    const title = document.createElement("span");
+    title.className = "recent-title";
+    title.textContent = m.title;
+    const meta = document.createElement("span");
+    meta.className = "recent-meta";
+    if (current) {
+        const now = document.createElement("span");
+        now.className = "now";
+        now.textContent = "Open now";
+        meta.append(now, m.kind === "pdf" ? " · PDF" : "");
+    } else {
+        meta.textContent = ago(m.openedAt) + (m.kind === "pdf" ? " · PDF" : "");
+    }
+    text.append(title, meta);
+    open.append(pic, text);
+    open.onclick = () => void openRecent(m);
+    const drop = document.createElement("button");
+    drop.className = "recent-x";
+    drop.setAttribute("aria-label", `Remove “${m.title}” from recent scores`);
+    drop.title = "Remove from this list (your file is not changed)";
+    drop.innerHTML = CLOSE_ICON;
+    drop.onclick = async () => {
+        await recents.remove(m.key);
+        void showRecent();
+        void refreshRecentUsage();
+    };
+    li.append(open, drop);
+    return li;
+}
+
+async function showRecent() {
+    if (!recentsOn()) {
+        recentUi.box.hidden = true;
+        return;
+    }
+    const all = await recents.list();
+    thumbUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
+    recentUi.note.hidden = !recentProblem;
+    recentUi.note.textContent = recentProblem;
+    recentUi.box.hidden = !all.length && !recentProblem;
+    recentUi.list.hidden = !all.length;
+    recentUi.list.replaceChildren(...(recentAll ? all : all.slice(0, RECENT_SHOWN)).map(recentRow));
+    recentUi.more.hidden = all.length <= RECENT_SHOWN;
+    recentUi.more.textContent = recentAll ? "Show fewer" : `Show all ${all.length}`;
+    recentUi.more.setAttribute("aria-expanded", String(recentAll));
+}
+recentUi.more.onclick = () => {
+    recentAll = !recentAll;
+    void showRecent();
+};
+
+async function openRecent(m: RecentMeta) {
+    if (state.score && m.key === state.scoreKey) {
+        setHome(false); // already the open score: just go back to it
+        return;
+    }
+    const data = await recents.getData(m.key);
+    if (!data) {
+        setStatus("That copy is no longer on this device. Choose the file with Open score.", "error", 6000);
+        await recents.remove(m.key);
+        void showRecent();
+        return;
+    }
+    await openChosen(m.name, data); // the same questions and queue as Open score; opened, it moves to the top
+}
+
+/** After a score opened: keep a copy (or move the one kept to the top), and say once if it could not be kept. */
+async function rememberRecent(name: string, data: ArrayBuffer, key: string, title: string) {
+    if (!key || !recentsOn()) {
+        return;
+    }
+    if (await recents.has(key)) {
+        await recents.touch(key);
+    } else {
+        const kind = isPdfName(name) ? "pdf" : "score";
+        const thumb = kind === "score" ? await thumbnailOf(data) : null;
+        const result = await recents.add({ key, name, title, kind, openedAt: Date.now(), size: data.byteLength, thumb }, data);
+        recentProblem = result === "too-big" ? "This file is too big to keep in recent scores (the limit is 50 MB)."
+            : result === "failed" ? "There wasn't room on this device to keep a copy for the recent scores list." : "";
+    }
+    void showRecent();
+    void refreshRecentUsage();
+}
+
+async function refreshRecentUsage() {
+    const u = await recents.usage();
+    $("recent-usage").textContent = u.count ? `${u.count} ${u.count === 1 ? "score" : "scores"}, ${sizeText(u.bytes)}. The newest 12 are kept, up to 50 MB.` : "Nothing yet.";
+    $<HTMLButtonElement>("recent-clear").disabled = !u.count;
+}
+$("recent-clear").onclick = async () => {
+    const u = await recents.usage();
+    const choice = await ask("Remove all kept copies?", `This removes the ${u.count} ${u.count === 1 ? "copy" : "copies"} PocketScore keeps for recent scores. Your original files and your notes are not changed.`,
+        [["cancel", "Cancel"], ["clear", "Remove"]]);
+    if (choice === "clear") {
+        await recents.clear();
+        recentProblem = "";
+        void showRecent();
+        void refreshRecentUsage();
+    }
+};
+async function recentsSetting() {
+    if (!settings.keepRecents) {
+        const u = await recents.usage();
+        if (u.count) {
+            const choice = await ask("Remove the kept copies too?", `PocketScore keeps ${u.count} ${u.count === 1 ? "score" : "scores"} (${sizeText(u.bytes)}) on this device. Remove them now?`,
+                [["keep", "Keep them"], ["remove", "Remove them"]]);
+            if (choice === "remove") {
+                await recents.clear();
+            }
+        }
+    }
+    void showRecent();
+    void refreshRecentUsage();
+}
+void showRecent();
+
 // What this device can't do is shown switched off, saying so (not hidden, not a switch that does nothing)
 const rootEl = document.documentElement as any;
 const unavailable: Partial<Record<keyof Settings, boolean>> = {
     focusFullscreen: !(rootEl.requestFullscreen || rootEl.webkitRequestFullscreen), // iPhone
     keepAwake: !canWakeLock,
     shareUsage: !USAGE_URL, // a copy with no counter built in sends nothing
+    keepRecents: embedded || !recents.available(), // the Reso preview keeps nothing on the device
 };
 $("send-report").onclick = () => void sendReport("Settings");
 
@@ -2970,11 +3329,12 @@ $("send-report").onclick = () => void sendReport("Settings");
 {
     const dialog = $<HTMLDialogElement>("news");
     $("news-done").onclick = () => dialog.close();
+    $("news-x").onclick = () => dialog.close();
     const idle = () => !state.playing && !notes.active && !edit.on && !tour.open && !ui.ask.open && !dialog.open
         && !layers.length && !document.hidden && !focusStarting && !document.querySelector("dialog[open]");
     $("news-open").onclick = () => {
         closeLayer(closeSettings); // the list is read over the score, not over the panel
-        void whatsNew.show(dialog, whatsNew.goodToKnow(), "Good to know");
+        void whatsNew.show(dialog, whatsNew.goodToKnow(), "Good to know", "Tips for using PocketScore");
     };
     const groups = whatsNew.pending(__APP_VERSION__, embedded);
     if (groups) {
@@ -2986,7 +3346,7 @@ $("send-report").onclick = () => void sendReport("Settings");
                 clearInterval(timer);
                 // marked once shown: reading it is up to the reader, and it must not come back every visit
                 whatsNew.markSeen(__APP_VERSION__);
-                void whatsNew.show(dialog, groups);
+                void whatsNew.show(dialog, groups, "What's new", whatsNew.releaseLine(__APP_VERSION__));
             }
         }, 2000);
     }
@@ -3013,6 +3373,7 @@ function showSettings() {
         }
     }
     ui.settings.querySelectorAll<HTMLElement>(".apple-only").forEach((e) => (e.hidden = !appleTouch));
+    void refreshRecentUsage();
 }
 
 for (const el of settingInputs) {
@@ -3030,6 +3391,10 @@ for (const el of settingInputs) {
             updateKeepAlive();
         } else if (k === "soundDelayMs") {
             engine.extraLatency = settings.soundDelayMs / 1000;
+        } else if (k === "softLimiter") {
+            engine.limiter = settings.softLimiter;
+        } else if (k === "keepRecents") {
+            void recentsSetting();
         }
     });
 }
@@ -3367,7 +3732,8 @@ async function openChosenNow(name: string, data: ArrayBuffer, ownKey?: string): 
         }
         dropChanges = choice === "discard";
     }
-    return openScoreNow(name, data, async () => {
+    const keepCopy = recentsOn() && !ownKey ? data.slice(0) : null; // before the engine takes `data`
+    const opened = await openScoreNow(name, data, async () => {
         if (dropEdits) {
             clearTimeout(edit.draftTimer);
             edit.dirty = false; // a draft being written right now must not come back after the removal
@@ -3377,6 +3743,10 @@ async function openChosenNow(name: string, data: ArrayBuffer, ownKey?: string): 
             discardAll();
         }
     }, ownKey);
+    if (opened && keepCopy) {
+        void rememberRecent(name, keepCopy, state.scoreKey, ui.title.textContent || name);
+    }
+    return opened;
 }
 
 const isScoreName = (name: string) => /\.(mscz|mscx)$/i.test(name);
@@ -3423,6 +3793,8 @@ function backToStart(message: string) {
     ui.duration.textContent = fmt(0);
     ui.seek.value = "0";
     ui.empty.hidden = false;
+    setHome(false);
+    void showRecent();
     $("open-label").classList.add("primary");
     updateSaveState();
     void showResume();
@@ -3479,6 +3851,7 @@ async function openPdfNow(name: string, data: ArrayBuffer, onOpened?: () => void
     ui.title.textContent = state.score.title;
     $("open-label").classList.remove("primary");
     ui.empty.hidden = true;
+    setHome(false); // opening a score from Home shows it
     ui.goto.hidden = true;
     ui.section.hidden = true;
     for (const el of [ui.play, ui.speedOpen, ui.loopOpen, ui.rewind, ui.seek, ui.mixerToggle, ui.editToggle]) {
@@ -3612,6 +3985,7 @@ async function openScoreNow(name: string, data: ArrayBuffer, onOpened?: () => vo
     pendingPreview = null;
     state.playbackReady = false;
     stutterTold = false;
+    engine.resetLoud();
     // the sounds may report ready at any point from here on: they wait for the restore below
     settleMixLoading(false); // an earlier open that never finished must not leave anything waiting
     let mixRestoreDone: (restored: boolean) => void = () => {};
@@ -3650,6 +4024,7 @@ async function openScoreNow(name: string, data: ArrayBuffer, onOpened?: () => vo
     ui.title.textContent = res.score.title || name.replace(/\.(mscz|mscx)$/i, "");
     $("open-label").classList.remove("primary"); // only the start screen's main action
     ui.empty.hidden = true;
+    setHome(false); // opening a score from Home shows it
     firstTime.markSeen("opened");
     ui.viewMode.disabled = false;
     ui.viewMode.value = "page";
@@ -3897,7 +4272,7 @@ let turnFitted = true; // page by page at the whole-page zoom (kept that way whe
 document.addEventListener("keydown", (e) => {
     const t = e.target as HTMLElement;
     // (not under a panel; Focus is a layer too, and there the keys turn as ever)
-    if (!pageTurn() || !state.score || layers.some((l) => l !== leaveFocus) || t.closest("input, select, textarea, [contenteditable]")) {
+    if (!pageTurn() || !state.score || homeShown || layers.some((l) => l !== leaveFocus) || t.closest("input, select, textarea, [contenteditable]")) {
         return;
     }
     const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[e.key];
@@ -5709,7 +6084,7 @@ void showResume();
 // Let tests and the console drive the app
 // pages: what page drawing is waiting for (tests and USB debugging)
 const pagesInfo = () => ({ fingersDown, sinceTouchMs: Math.round(performance.now() - lastTouch), waiting: [...jobs.keys()], drawing });
-(window as any).app = { engine, state, settings, edit, voice, layers, updateEditBar, showEditSel, playLog, sendReport, openScore, notes, mix, currentMix, pagesInfo, firstTime, cursorAt: (secs: number) => cursorFromTimeline(secs),
+(window as any).app = { engine, state, settings, recents, edit, voice, layers, updateEditBar, showEditSel, playLog, sendReport, openScore, notes, mix, currentMix, pagesInfo, firstTime, cursorAt: (secs: number) => cursorFromTimeline(secs),
     // update-restart-test.mjs: an update can't be produced on demand there
     markUpdateReady: () => (updateReady = true), restartForUpdate };
 
@@ -5750,8 +6125,10 @@ function tourSteps(): TourStep[] {
     if (!state.score) {
         return [
             { target: el("open-label"), title: "Open a score", text: "Choose a MuseScore file (.mscz) or a PDF on this device. A PDF opens to read and write on (no sound). On iPhone and iPad, save your scores to the Files app first. On Android you can also share a score to PocketScore from the Files app." },
+            ...(recentUi.box.hidden ? [] : [{ target: el("recent"), title: "Recent scores", text: "Scores you opened before are kept on this device. Tap one to open it again without choosing the file. The × takes it off the list; your original file is never changed." }]),
             ...(ui.installRow.hidden ? [] : [{ target: el("install-row"), title: "Install PocketScore", text: "Add it to your home screen or app list, so it opens like an app and works offline." }]),
             ...($("install-ios").hidden ? [] : [{ target: el("install-ios"), title: "Install PocketScore", text: installSteps + " It opens like an app and works offline." }]),
+            { target: el("menu-open"), title: "Menu", text: "Home is the start page, where you open or start another score. Your score stays just as you left it: open the menu again and tap its name to go back to it. The music pauses when you go Home." },
             { target: el("settings-open"), also: () => [$("help")], title: "Settings and help", text: "The gear has Settings, such as keeping the music playing when you leave the app, a sound delay for Bluetooth earbuds, whether to share anonymous usage counts, and a playback report to send if the music stutters, and Good to know, tips on using PocketScore. Once a score is open, tap ? again to see how to play it, practise your part and write on it." },
             tipStep,
         ];
@@ -5766,7 +6143,8 @@ function tourSteps(): TourStep[] {
         ...(!composer ? [] : [{ target: el("edit-toggle"), title: "Change the notes", text: "Edit lets you change the music itself. Tap a note or rest, then move it up or down, change its length, or delete it. On a rest, pick a length and tap letters C to B one after another: each note goes in after the last. Hold your finger on a second note to select everything up to it, then Copy, Cut, Paste or move it. The three dots (More) hold sharps and flats, ties, triplets, voices, marks, slurs and hairpins, chords, dynamics, words and lyrics, key and time, bars and lines, the microphone that turns a tune you sing into notes (a metronome beeps the beat while you record), and New score. Undo and Redo are at the top right. Save a copy makes a new .mscz file: it never replaces the one you opened." }]),
         { target: el("notes-toggle"), also: () => [el("save")()], title: "Your notes", text: "Write on the score with a pen, highlighter or text boxes, using a finger or a stylus. Save keeps your notes and mixer changes for this score on this device, not in the file. If you forget, PocketScore asks before you open another score." },
         { target: el("view-mode"), title: "Views", text: "Page view scrolls through the pages. Page by page shows one whole page at a time: swipe left or right to turn it, and zoom in to read closer. Two pages shows two side by side with the device on its side, and hides the controls (tap off the music to bring them back); each swipe slides along one page, so the right page becomes the left (Settings can make a swipe turn both). Continuous lays the music out in one long line." },
-        { target: el("focus-toggle"), also: () => [el("settings-open")(), el("help")()], title: "Focus, settings and help", text: "Focus (the first icon) hides everything but the music and a play button; tap off the staves to bring the controls back. The gear has Settings, such as keeping the music playing when you leave the app, a sound delay for Bluetooth earbuds, whether to share anonymous usage counts, and a playback report to send if the music stutters, and Good to know, tips on using PocketScore. ? shows this tour again." },
+        { target: el("menu-open"), title: "Menu", text: "Home is the start page, where you open or start another score. Your score stays just as you left it: open the menu again and tap its name to go back to it. The music pauses when you go Home." },
+        { target: el("focus-toggle"), also: () => [el("settings-open")(), el("help")()], title: "Focus, settings and help", text: "Focus (the corners icon) hides everything but the music and a play button; tap off the staves to bring the controls back. The gear has Settings, such as keeping the music playing when you leave the app, a sound delay for Bluetooth earbuds, whether to share anonymous usage counts, and a playback report to send if the music stutters, and Good to know, tips on using PocketScore. ? shows this tour again." },
         tipStep,
     ];
 }

@@ -9,7 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const dist = path.join(root, "app/dist");
+// An optional folder (the remote test copy, scripts/remote-test.mjs); the published build is app/dist.
+const dist = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, "app/dist");
 
 // Text files with Windows line endings (a Windows checkout's public/ files) are
 // stored with Unix ones once committed to gh-pages, so their hashes would never

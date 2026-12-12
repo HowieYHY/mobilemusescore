@@ -67,8 +67,9 @@ try {
         const { context, page } = await visit({ "pocketscore.notes.abc": "{}" });
         check(await shown(page), "a reader from before the pop-up sees it");
         const r = await read(page);
-        check(r.heads.length === 1 && r.heads[0] === "New in this version" && !r.heads.includes("Good to know"), `only what is new, no look back (${r.heads.join(" / ")})`);
-        check(r.items[0] === "Read and write on PDFs" && r.items.length === 2, `entries: ${r.items.join(" | ")}`);
+        check(r.heads.join("|") === "New features|Quality of life", `only what is new, no look back (${r.heads.join(" / ")})`);
+        check(r.items[0] === "Open a recent score again" && r.items.includes("A menu to go between Home and your score") && r.items.includes("Read and write on PDFs") && r.items.length === 5, `entries: ${r.items.join(" | ")}`);
+        check(/^Version \d+\.\d+\.\d+ · \d+(st|nd|rd|th) \w+ \d{4}$/.test(await page.textContent("#news .news-sub")), "the header says the version and its date");
         check(!r.items.includes("Practise slowly"), "older tips are not in the pop-up");
         const text = await page.evaluate(() => document.getElementById("news").innerText);
         check(!/<|&[a-z]+;|undefined/.test(text), "plain text, nothing stray");
@@ -100,7 +101,7 @@ try {
         const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.0.38" });
         check(await shown(page), "an updated reader sees it");
         const r = await read(page);
-        check(!r.heads.includes("Good to know") && r.items.length === 2 && r.items[0] === "Read and write on PDFs", `only the new entries (${r.items.join(" | ")})`);
+        check(!r.heads.includes("Good to know") && r.items.length === 5 && r.items.includes("Read and write on PDFs"), `only the new entries (${r.items.join(" | ")})`);
         await context.close();
     }
     // already up to date

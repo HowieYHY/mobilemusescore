@@ -839,9 +839,74 @@
     "words": [
       "whatsNew",
       "news-open",
+      "news-x",
+      "news-sub",
       "pocketscore\\.whatsnew",
       "FEATURES"
     ]
+  },
+  "menu-home-cycle-test": {
+    "files": [
+      "scripts/menu-home-cycle-test.mjs"
+    ],
+    "words": [
+      "setHome",
+      "homeShown",
+      "enterFocus",
+      "scheduleAutoFocus",
+      "placeHome",
+      "body\\.home"
+    ]
+  },
+  "menu-home-test": {
+    "files": [
+      "scripts/menu-home-test.mjs"
+    ],
+    "words": [
+      "setHome",
+      "homeShown",
+      "menu-open",
+      "menu-home",
+      "menu-score",
+      "body\\.home"
+    ]
+  },
+  "recents-test": {
+    "files": [
+      "scripts/recents-test.mjs",
+      "app/src/recents.ts"
+    ],
+    "words": [
+      "showRecent",
+      "rememberRecent",
+      "recent-list",
+      "keepRecents",
+      "fillMenuRecents",
+      "menu-recent"
+    ],
+    "_note": "needs the dev server on :5180"
+  },
+  "limiter-test": {
+    "files": [
+      "scripts/limiter-test.mjs"
+    ],
+    "words": [
+      "softLimiter",
+      "routeOutput",
+      "LIMITER_MAKEUP"
+    ],
+    "_note": "needs the dev server on :5180"
+  },
+  "loud-suggest-test": {
+    "files": [
+      "scripts/loud-suggest-test.mjs"
+    ],
+    "words": [
+      "loudReports",
+      "turnOnLimiter",
+      "limiterAsked"
+    ],
+    "_note": "needs the dev server on :5180; plays real score stayaway..."
   },
   "tap-new-note-test": {
     "files": [

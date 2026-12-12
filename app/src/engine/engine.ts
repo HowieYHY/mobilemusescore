@@ -12,6 +12,10 @@ type Cmd = WorkerRequest extends infer R ? (R extends any ? Omit<R, "id"> : neve
 
 export const SOUND_FONT_PATH = "/sound/MS Basic.sf3";
 
+/** Make-up gain the browser adds after the limiter's compressor; taken off again (measured: scripts/limiter-test.mjs). */
+const LOUD_REPORTS = 8;
+const LIMITER_MAKEUP = 0.912; // -0.8 dB
+
 export class Engine {
     private worker: Worker;
     private nextId = 1;
@@ -187,7 +191,7 @@ export class Engine {
             // MuseScore's audio engine renders ahead in its own worker; the
             // AudioWorklet only plays from the queue it is sent.
             this.out = ctx.createGain();
-            this.out.connect(ctx.destination);
+            this.routeOutput();
             let node: AudioWorkletNode | null = null;
             if (!chunkPlayer) {
                 node = new AudioWorkletNode(ctx, "msaudio", { numberOfInputs: 0, outputChannelCount: [2] });
@@ -306,6 +310,15 @@ export class Engine {
             this.silentSince = 0;
             this.silenceNoted = false;
         }
+        // Over full scale while playing (the reading is before the limiter): a score saved so loud that it clips.
+        // Told every LOUD_REPORTS reports (about 1 s of it) until the app takes notice; a stray peak never gets there.
+        if (this.playing && peak > 1) {
+            this.loudReports++;
+            this.loudPeak = Math.max(this.loudPeak, peak);
+            if (this.loudReports % LOUD_REPORTS === 0) {
+                this.emit("loud", { peak: this.loudPeak });
+            }
+        }
         this.stats.queuedSecs = frames / this.ctx.sampleRate;
         const out = (this.ctx as any).outputLatency || 0;
         const latency = Math.max(0, frames / this.ctx.sampleRate + (this.ctx.baseLatency || 0) + out + this.extra);
@@ -313,6 +326,57 @@ export class Engine {
             this.lastLatency = latency;
             void this.request({ cmd: "latency", secs: latency });
         }
+    }
+
+    // Soft limiter (Settings, off by default): some scores are saved so loud that the sum goes far over full scale
+    // (a +12 dB master with +11 dB parts: desktop MuseScore's own export clips the same way), and the speaker or
+    // Bluetooth clips it harshly. On, the output goes through a compressor set as a limiter and then a gentle
+    // clipper that can never pass full scale. Plain nodes, not a worklet (a worklet crackles over Bluetooth).
+    loudReports = 0; // reports (about every 100 ms) that were over full scale, since the score opened
+    loudPeak = 0;
+    resetLoud() {
+        this.loudReports = 0;
+        this.loudPeak = 0;
+    }
+    private limiterOn = false;
+    private limiterNodes: AudioNode[] = [];
+    get limiter() { return this.limiterOn; }
+    set limiter(on: boolean) {
+        this.limiterOn = on;
+        this.routeOutput();
+    }
+    private routeOutput() {
+        const ctx = this.ctx, out = this.out;
+        if (!ctx || !out) {
+            return;
+        }
+        out.disconnect();
+        this.limiterNodes.forEach((n) => n.disconnect());
+        this.limiterNodes = [];
+        if (!this.limiterOn) {
+            out.connect(ctx.destination);
+            return;
+        }
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -2;
+        comp.knee.value = 2;
+        comp.ratio.value = 20;
+        comp.attack.value = 0.002;
+        comp.release.value = 0.12;
+        const makeup = ctx.createGain(); // the compressor adds its own make-up gain; take it off so quiet music is unchanged
+        makeup.gain.value = LIMITER_MAKEUP;
+        const clip = ctx.createWaveShaper();
+        const curve = new Float32Array(2049);
+        for (let i = 0; i < curve.length; i++) {
+            const x = (i / (curve.length - 1)) * 2 - 1, a = Math.abs(x);
+            curve[i] = Math.sign(x) * (a <= 0.8 ? a : 0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2));
+        }
+        clip.curve = curve;
+        out.connect(comp);
+        comp.connect(makeup);
+        makeup.connect(clip);
+        clip.connect(ctx.destination);
+        this.limiterNodes = [comp, makeup, clip];
     }
 
     // Silence the output at once, before anything else (issue #29): leaving the app while playing

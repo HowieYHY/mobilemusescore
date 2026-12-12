@@ -447,10 +447,10 @@
     "date": "2026-12-06"
   },
   "whatsnew-test": {
-    "streak": 5,
+    "streak": 6,
     "last": "pass",
-    "commit": "f492907+changes",
-    "passCommit": "f492907",
+    "commit": "22a867d+changes",
+    "passCommit": "22a867d",
     "date": "2026-12-12"
   },
   "tap-new-note-test": {

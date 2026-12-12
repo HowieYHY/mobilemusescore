@@ -16,10 +16,12 @@
 //  - someone new to PocketScore: nothing (the tour is for them), and they are marked as up to date;
 //  - a reader from before this existed: what was added since 1.0.38, once;
 //  - after that, only entries newer than the version they last saw, then "Earlier updates" at the bottom: the notes of
-//    the updates before it (newest first, one block per version, so each release needs its RELEASED date).
+//    the updates before it (newest first, one fold-away block per version with its number and date, open to start with;
+//    so each release needs its RELEASED date). Versions before 1.0.39 are in whatsnew-history.ts.
 // "Last seen" is kept on this device. Never shown in the website's preview.
 
 import * as firstTime from "./firsttime";
+import { HISTORY, HISTORY_RELEASED } from "./whatsnew-history";
 
 export interface Feature {
     /** The version that added it; "1.0.0" for what was there from the start. */
@@ -36,9 +38,12 @@ export interface Feature {
 
 /** When each version went out (ISO date), for the pop-up's "Version 1.1.0 · 12th December 2026". */
 export const RELEASED: Record<string, string> = {
-    "1.0.39": "2026-12-05",
+    ...HISTORY_RELEASED, // 1.0.3 to 1.0.38, written afterwards (whatsnew-history.ts)
+    "1.0.39": "2026-12-07",
+    "1.0.40": "2026-12-10",
     "1.1.0": "2026-12-12",
     "1.1.1": "2026-12-12",
+    "1.1.2": "2026-12-12", // no notes of its own (nothing a reader sees), but the header of a pop-up for older readers shows it
 };
 
 /** Newest first. */
@@ -54,6 +59,12 @@ export const FEATURES: Feature[] = [
         kind: "polish",
         title: "Earlier updates in What's new",
         how: "After an update, What's new now lists the notes of the updates before it at the bottom, so you can catch up on what changed.",
+    },
+    {
+        since: "1.0.40",
+        kind: "polish",
+        title: "Tapped notes always sound",
+        how: "A note you tap now always sounds when it moves the play position, and a page that stayed blank now redraws by itself.",
     },
     {
         since: "1.1.0",
@@ -216,7 +227,7 @@ export function releaseLine(version: string): string {
  *  always there (1.0.0) are not an update. */
 export function earlierUpdates(features: Feature[], upTo: string): Group[] {
     const byVersion = new Map<string, Feature[]>();
-    for (const f of features) {
+    for (const f of [...features, ...HISTORY]) {
         if (f.since !== "1.0.0" && !f.popupOnly && compareVersions(f.since, upTo) <= 0) {
             byVersion.set(f.since, [...(byVersion.get(f.since) ?? []), f]);
         }
@@ -265,6 +276,26 @@ export function goodToKnow(): Group[] {
 
 const SPARKLE = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 
+function fill(list: HTMLElement, items: Feature[]) {
+    for (const f of items) {
+        const li = document.createElement("li");
+        const icon = document.createElement("span");
+        icon.className = "news-ico";
+        icon.innerHTML = SPARKLE; // a fixed picture, no text from anywhere else
+        const text = document.createElement("div");
+        const t = document.createElement("strong");
+        t.textContent = f.title;
+        if (!/[.?!]$/.test(f.title)) {
+            t.dataset.stop = ""; // a full stop after the title, drawn by the style
+        }
+        const p = document.createElement("span");
+        p.textContent = f.how;
+        text.append(t, " ", p);
+        li.append(icon, text);
+        list.append(li);
+    }
+}
+
 /** Fills the dialog and opens it; resolves when it is closed. The layout follows the NTUModGod site's
  *  "What's New": a header (icon, title, version and date, close), a label for each kind, a rounded card for
  *  each entry (bold title, then what it is), and a full-width button. */
@@ -288,23 +319,19 @@ export function show(dialog: HTMLDialogElement, groups: Group[], title = "What's
         h.textContent = g.heading;
         h.hidden = !g.heading;
         const list = document.createElement("ul");
-        for (const f of g.items) {
-            const li = document.createElement("li");
-            const icon = document.createElement("span");
-            icon.className = "news-ico";
-            icon.innerHTML = SPARKLE; // a fixed picture, no text from anywhere else
-            const text = document.createElement("div");
-            const t = document.createElement("strong");
-            t.textContent = f.title;
-            if (!/[.?!]$/.test(f.title)) {
-                t.dataset.stop = ""; // a full stop after the title, drawn by the style
-            }
-            const p = document.createElement("span");
-            p.textContent = f.how;
-            text.append(t, " ", p);
-            li.append(icon, text);
-            list.append(li);
+        if (g.earlier) {
+            // one line per version (its number and date) that folds its notes away; open to start with
+            const box = document.createElement("details");
+            box.className = "news-ver";
+            box.open = true;
+            const sum = document.createElement("summary");
+            sum.textContent = g.heading;
+            box.append(sum, list);
+            fill(list, g.items);
+            body.append(box);
+            continue;
         }
+        fill(list, g.items);
         body.append(h, list);
     }
     body.scrollTop = 0;

@@ -1,6 +1,6 @@
 # PocketScore: notes for Claude
 
-Read [README.md](README.md) (user guide) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (architecture,
+Read [README.md](README.md) (the short page for ordinary readers: keep it digestible, issue #43, 14 Dec 2026), [docs/USER-GUIDE.md](docs/USER-GUIDE.md) (every button and setting) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (architecture,
 build, tests, status) before working here.
 
 ## Standing requirements
@@ -115,7 +115,7 @@ build, tests, status) before working here.
   as extra rows on the top bar.
 - **Recent scores** (the user, 12 Dec 2026): Home lists scores opened before (copies in IndexedDB, newest 12 or 50 MB, 3 shown then *Show all*, × removes), so readers needn't press Open score each time. Settings has *Remember recent scores* and *Clear*. Never in the Reso preview. The README must say plainly the copies stay on the device, nothing is sent, and the original file is never changed.
 - **Every new or changed feature updates the tour and the README**, without being asked: a tour step
-  (`tour` steps in `main.ts`) for any new control, and the README's user guide. The user's standing
+  (`tour` steps in `main.ts`) for any new control, and `docs/USER-GUIDE.md` (add to the README only if an ordinary reader needs it at a glance). The user's standing
   request (10 Oct 2026).
 - **Settled tests aren't rerun** (the user's rule, 16 Oct 2026). A test that has passed 3 times in
   a row is settled and runs again only when a change touches its area, or the user reports a

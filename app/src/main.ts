@@ -123,7 +123,7 @@ if (embedded) {
 // The Composer (Edit, New score, Continue) is not published yet: the user chose to put Two pages
 // live without it (11 Nov 2026), as it had not been tried on devices. Its ways in are hidden in the
 // published app unless the address has ?composer; the dev server (and so the tests) shows them.
-// To publish it, make this `true` and take the "Not in the published app yet" notes out of the README.
+// To publish it, make this `true` and take the "Not in the published app yet" notes out of docs/USER-GUIDE.md.
 const composer = import.meta.env.DEV || new URLSearchParams(location.search).has("composer");
 if (!composer) {
     document.documentElement.classList.add("no-composer");

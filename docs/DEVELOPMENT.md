@@ -1,7 +1,7 @@
 # PocketScore: developer notes
 
 Internal documentation: architecture, MuseScore code used, build, tests and
-fidelity results. The user guide is the [README](../README.md).
+fidelity results. The short reader's page is the [README](../README.md); the full user guide is [USER-GUIDE.md](USER-GUIDE.md).
 
 A score **viewer and player** for `.mscz` files on Android phones, iPhones and
 iPads. It is not a notation editor.

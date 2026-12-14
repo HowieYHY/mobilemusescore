@@ -398,6 +398,17 @@ build, tests, status) before working here.
   measurement, rerun the smallest version of it (a few lines in a blank page), and keep a control
   in the test that shows the check can fail (`undo-typing-test`'s plain input).
 
+- **A deploy can leave a phone on a bare page** (14 Dec 2026, the user's installed Android app: the start page with no
+  script running, no version line, no recents, "frozen", for hours; the iPad was fine). GitHub Pages' servers keep every
+  file 10 minutes, each on its own clock, so a phone updating just after a deploy (two within 11 minutes that evening)
+  could be handed a new `sw.js` and file list with an older `index.html`; `sw.js` never checked a download against its
+  hash, and `index.html` could not have passed (two `\r\r\n` survived `gen-precache`'s `\r\n` replace). The app's own log
+  said only "not installed: 1 file(s) could not be downloaded". Rules: never deploy twice within 10 minutes
+  (`deploy-pages.sh` refuses); a deploy is done only when `verify-live.mjs` says every file matches; every download is
+  checked by hash; a failure names the file; and a page whose script does not run must offer a way out (**Repair**,
+  `repair.js`). A fix for "nothing shows" must be tested with the page's real policy: my first Repair script was
+  inline and the CSP blocked it (found by `repair-test`, not by reading). The cause of the one failed file on the phone
+  was never proven (the log did not name it).
 - **A stale `build/ghpages` rejects the publish.** The other PC published 1.0.27 and this PC's worktree
   was a commit behind, so `deploy-pages.sh` was refused at the push (19 Oct 2026). Rule: before
   publishing, `git -C build/ghpages fetch origin gh-pages && git -C build/ghpages reset --hard

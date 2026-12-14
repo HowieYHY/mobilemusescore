@@ -45,6 +45,7 @@ export const RELEASED: Record<string, string> = {
     "1.1.1": "2026-12-12",
     "1.1.2": "2026-12-12", // no notes of its own (nothing a reader sees), but the header of a pop-up for older readers shows it
     "1.1.3": "2026-12-12",
+    "1.1.4": "2026-12-15", // no entry: a back-end update (checked downloads, a repair button), nothing new to announce
 };
 
 /** Newest first. */

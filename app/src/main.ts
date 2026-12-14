@@ -4329,7 +4329,7 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
             // the connection dropped: this version stays, whole, and the next visit tries again (bug hunt,
             // finding 1). The "Downloading…" line must not stay up as if it were still going.
             updateLogged = false;
-            playLog.add("update", `not installed: ${e.data.missing} file(s) could not be downloaded`);
+            playLog.add("update", `not installed: ${e.data.missing} file(s) could not be downloaded${Array.isArray(e.data.failed) && e.data.failed.length ? ": " + e.data.failed.join("; ") : ""}`);
             if (e.data.noRoom) {
                 // the device is out of storage: the working version stays, with its notes and drafts, and
                 // the reader can free some room and try again (the reader's choice, 6 Dec 2026)
@@ -6175,3 +6175,9 @@ function startTour() {
 
 $("help").onclick = startTour;
 $("tour-start").onclick = startTour;
+
+// The very last line of the script: it ran to its end. index.html's own small script offers a Repair button
+// when this has not happened a few seconds after the page loaded (a stored copy with a file missing or
+// out of date leaves the bare page, with nothing to say so: the installed app on the user's phone, 14 Dec 2026).
+(window as unknown as { __pocketscoreStarted?: boolean }).__pocketscoreStarted = true;
+document.getElementById("repair-bar")?.remove(); // it came up on a slow first load that has since finished

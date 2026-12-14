@@ -111,6 +111,7 @@ Every button, setting and trick is in the **[full guide](docs/USER-GUIDE.md)**.
 | Choppy sound | Make sure you have the latest version (shown on the start screen). If it keeps happening, go to **Settings**, then **Playback report**, then **Send**, soon after |
 | A score won't open | It must be a `.mscz` file saved by MuseScore |
 | Drawing scrolls the page | Check **Draw with finger** in the notes bar |
+| The start screen is bare and nothing responds | After about 12 seconds a **Repair** button appears at the bottom. Tap it (with internet): it reloads PocketScore fresh and keeps your scores, notes and settings |
 
 More fixes are in the [full guide](docs/USER-GUIDE.md#something-not-working).
 

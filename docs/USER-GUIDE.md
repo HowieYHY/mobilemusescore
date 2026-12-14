@@ -381,6 +381,7 @@ No. PocketScore is for reading, playing and practising. Make changes in MuseScor
 | No sound on iPhone / iPad | Check the volume buttons, and that Bluetooth isn't playing the sound elsewhere |
 | "Audio could not start" | Close PocketScore completely, reopen it, tap Play |
 | Drawing scrolls the page (or it won't scroll) | Check **Draw with finger** in the notes bar |
+| The start screen is bare and nothing responds | After about 12 seconds a **Repair** button appears at the bottom. Tap it (with internet): it removes PocketScore's stored program files (its offline copy) and reloads it fresh. Your scores, notes, settings and recent scores are not touched |
 | Choppy sound | Check you have the latest version (start screen). PocketScore also adjusts itself: if the sound stutters, it prepares more sound ahead and tells you once. If it keeps happening, send a playback report (**Settings** > **Playback report** > **Send**) soon after, even days later is fine |
 | A score won't open | It must be a `.mscz` file saved by MuseScore |
 | The music stops a few minutes after leaving the app, with **Keep playing** on (Android) | A known problem, being fixed ([#28](https://github.com/HowieYHY/mobilemusescore/issues/28)). Until then, keep PocketScore on screen while you listen |

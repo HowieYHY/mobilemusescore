@@ -720,6 +720,16 @@
       "sw-progress"
     ]
   },
+  "repair-test": {
+    "files": [
+      "app/public/repair.js",
+      "app/public/sw.js"
+    ],
+    "words": [
+      "__pocketscoreStarted",
+      "repair-bar"
+    ]
+  },
   "notepins-test": {
     "files": [
       "app/src/notepins.ts"

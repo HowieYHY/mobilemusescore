@@ -54,8 +54,13 @@ const fileCount = pre.files.length;
 
 let serveDir = oldDir;
 let dropScript = false; // the connection drops while the app's script downloads
+// a cache on the way sends the OLD copy of the app's script (GitHub Pages keeps files 10 minutes, 14 Dec 2026):
+// "always" = even when asked again under another address; "once" = only the first ask (the plain address)
+let stale = "";
+const oldScript = fs.readFileSync(path.join(oldDir, decodeURIComponent(script.url)));
 let bytes = 0;
 let drops = 0;
+let staleSent = 0;
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const server = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -74,6 +79,13 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { ...headers, "content-length": data.length });
         res.write(data.subarray(0, Math.floor(data.length / 2)));
         setTimeout(() => res.destroy(), 100); // half the file, then the line goes dead
+        return;
+    }
+    if (stale && serveDir === newDir && p === "/" + decodeURIComponent(script.url)
+        && (stale === "always" || !new URL(req.url, "http://x").searchParams.has("v"))) {
+        staleSent++;
+        res.writeHead(200, headers);
+        res.end(oldScript);
         return;
     }
     bytes += data.length;
@@ -162,8 +174,26 @@ let off = await opensOffline();
 check(off.ok, "offline, the app still opens and its engine starts");
 check(off.ok && !off.later, "and it is the version that was installed, not half of the next one");
 
-// 3. the connection is good again: the next visit installs the update
+// 2b. an out-of-date copy of the script keeps coming, even when asked for again: the update must not go in,
+// the old version stays whole, and the page's log names the file and says why (it said only "1 file")
 dropScript = false;
+stale = "always";
+await page.evaluate(() => localStorage.removeItem("pocketscore.playlog")); // only this attempt's line counts
+await page.goto(url);
+await waitFor("the stale copy refused", async () => staleSent >= 2, 120000);
+const logged = await waitFor("the log line", async () => (await page.evaluate(() => localStorage.getItem("pocketscore.playlog") || "")).includes("out-of-date"), 60000);
+const logText = await page.evaluate(() => localStorage.getItem("pocketscore.playlog") || "");
+check(staleSent >= 2, `the out-of-date copy was refused and asked for again under another address (sent ${staleSent} times)`);
+check(logged && logText.includes(script.url) && logText.includes("out-of-date"), `the log names the file and why: ${JSON.stringify((logText.match(/not installed[^"]*out-of-date[^"]*/) || logText.match(/not installed[^"]*/g) || [""]).slice(-2).join(" | ").slice(0, 200))}`);
+s = await stored();
+// (the new version's cache may hold the files it did get, kept for the next try; but never the stale script)
+check(s[oldVersion]?.files >= fileCount && s[oldVersion].script === "old" && s[pre.version]?.script !== "later" && s[pre.version]?.script !== "old",
+    `the old version is still whole and the out-of-date script was not stored: ${JSON.stringify(s)}`);
+
+// 3. the connection is good again; the stale copy comes only on the first ask: the second (another address) is
+// right, so the update goes in whole
+stale = "once";
+staleSent = 0;
 bytes = 0;
 await page.goto(url);
 const installed = await waitFor("the later build stored", async () => {
@@ -172,6 +202,7 @@ const installed = await waitFor("the later build stored", async () => {
 }, 120000);
 s = await stored();
 check(installed && s[pre.version]?.script === "later", `on a good connection the update goes in, whole: ${JSON.stringify(s)}`);
+check(staleSent >= 1, `an out-of-date copy came once and was replaced by asking again (${staleSent})`);
 check(bytes < 5 * 1048576, `downloading only what it still lacked: ${mb(bytes)}`);
 await page.goto(url); // the next launch
 off = await opensOffline();

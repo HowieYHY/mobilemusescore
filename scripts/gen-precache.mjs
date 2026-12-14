@@ -26,7 +26,9 @@ const KEEP = /\.(mjs|wasm|sf3|otf|ttf|woff2?|png|jpe?g|gif|ico|webp)$/i;
         } else if (!KEEP.test(name)) {
             const b = fs.readFileSync(p);
             if (!b.includes(0) && b.includes("\r\n")) {
-                fs.writeFileSync(p, b.toString("utf8").replace(/\r\n/g, "\n"));
+                // "\r+": a line ending written as \r\r\n (index.html had two) would otherwise keep its \r\n,
+                // and its hash would never match the served file (14 Dec 2026)
+                fs.writeFileSync(p, b.toString("utf8").replace(/\r+\n/g, "\n"));
             }
         }
     }

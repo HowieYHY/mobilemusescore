@@ -118,6 +118,8 @@ build, tests, status) before working here.
   manual. Every update that adds or changes something a reader can use adds it to the README's *Handy things
   you might not notice* (one short line, plain words), and to `docs/USER-GUIDE.md` in full; and the tour
   (`tourSteps` in `main.ts`) stays in step with the same features. Before finishing a feature, check all three.
+  **A change to the tour's own wording is never announced in the app** (the user, 14 Dec 2026): no What's new
+  entry and no version bump for it alone; the tour just shows the current text.
 - **Every new or changed feature updates the tour and the README**, without being asked: a tour step
   (`tour` steps in `main.ts`) for any new control, and `docs/USER-GUIDE.md` (add to the README only if an ordinary reader needs it at a glance). The user's standing
   request (10 Oct 2026).

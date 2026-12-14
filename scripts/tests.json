@@ -908,6 +908,17 @@
     ],
     "_note": "needs the dev server on :5180; plays real score stayaway..."
   },
+  "idle-sleep-test": {
+    "files": [
+      "scripts/idle-sleep-test.mjs",
+      "app/public/worklet/msaudio-worker.js"
+    ],
+    "words": [
+      "idleAsleep",
+      "SILENT_BLOCKS"
+    ],
+    "_note": "needs the dev server on :5180"
+  },
   "tap-new-note-test": {
     "files": [
       "app/src/engine/engine.ts"

@@ -461,8 +461,6 @@ build, tests, status) before working here.
   the score engine sends (a tapped note) wakes it and the player starts a clean run (`idle-sleep-test`, which fails on
   the old worker). Rule: don't keep a stream running for nothing; a state that only the phone shows is called unproven
   until a new report from the phone.
-  **Reverted on 14 Dec 2026 at the user's request** (live site back to the 1.1.2 code, published as 1.1.2 again): the
-  finding above still stands, but the fix is not in the app. It is commit 028e084 (`idle-sleep-test.mjs` is there too).
 - **A page could stay blank until a zoom rebuilt it** (10 Dec 2026, user's phone screenshot (the device was not stated; none of the user's devices is an iPhone): page 2 empty,
   playback line drawn, taps playing notes from the unseen music; "pressing zoom gets the score to appear").
   Drawing a tile waits on the engine, fonts, pictures and canvas memory, and a tile marked "in progress" is

@@ -3336,17 +3336,6 @@ $("send-report").onclick = () => void sendReport("Settings");
         closeLayer(closeSettings); // the list is read over the score, not over the panel
         void whatsNew.show(dialog, whatsNew.goodToKnow(), "Good to know", "Tips for using PocketScore");
     };
-    if (import.meta.env.MODE === "remote") {
-        // the phone test copy only (never in the published build): ?news=1.1.0 pretends the last version seen was 1.1.0, to look at the pop-up
-        const v = new URLSearchParams(location.search).get("news");
-        if (v && /^\d+\.\d+\.\d+$/.test(v)) {
-            try {
-                localStorage.setItem("pocketscore.whatsnew", v);
-            } catch (err) {
-                // blocked: no pop-up to look at
-            }
-        }
-    }
     const groups = whatsNew.pending(__APP_VERSION__, embedded);
     if (groups) {
         let tries = 0;

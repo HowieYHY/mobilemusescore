@@ -8,11 +8,11 @@
     "note": "1.0.25, #29 fade"
   },
   "tour-test": {
-    "streak": 12,
+    "streak": 11,
     "last": "pass",
-    "commit": "a2df6c8+changes",
-    "passCommit": "a2df6c8",
-    "date": "2026-12-14"
+    "commit": "56435f8+changes",
+    "passCommit": "56435f8",
+    "date": "2026-11-12"
   },
   "layout-shots": {
     "streak": 5,
@@ -447,18 +447,18 @@
     "date": "2026-12-06"
   },
   "whatsnew-test": {
-    "streak": 7,
+    "streak": 6,
     "last": "pass",
-    "commit": "3d5b68e+changes",
-    "passCommit": "3d5b68e",
+    "commit": "22a867d+changes",
+    "passCommit": "22a867d",
     "date": "2026-12-12"
   },
   "tap-new-note-test": {
-    "streak": 3,
+    "streak": 2,
     "last": "pass",
-    "commit": "3d5b68e+changes",
-    "passCommit": "3d5b68e",
-    "date": "2026-12-12"
+    "commit": "e1ef542+changes",
+    "passCommit": "e1ef542",
+    "date": "2026-12-09"
   },
   "blank-heal-test": {
     "streak": 2,
@@ -503,17 +503,10 @@
     "date": "2026-12-12"
   },
   "loud-suggest-test": {
-    "streak": 2,
+    "streak": 1,
     "last": "pass",
-    "commit": "3d5b68e+changes",
-    "passCommit": "3d5b68e",
+    "commit": "3212bbc+changes",
+    "passCommit": "3212bbc",
     "date": "2026-12-12"
-  },
-  "idle-sleep-test": {
-    "streak": 2,
-    "last": "pass",
-    "commit": "a2df6c8+changes",
-    "passCommit": "a2df6c8",
-    "date": "2026-12-14"
   }
 }

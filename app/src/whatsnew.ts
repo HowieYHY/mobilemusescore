@@ -44,7 +44,6 @@ export const RELEASED: Record<string, string> = {
     "1.1.0": "2026-12-12",
     "1.1.1": "2026-12-12",
     "1.1.2": "2026-12-12", // no notes of its own (nothing a reader sees), but the header of a pop-up for older readers shows it
-    "1.1.3": "2026-12-12",
 };
 
 /** Newest first. */
@@ -54,12 +53,6 @@ export const FEATURES: Feature[] = [
         kind: "polish",
         title: "Soft limiter for very loud scores",
         how: "Some scores are saved so loud that the sound crackles or peaks on a speaker or earbuds. In Settings, turn on Soft limiter to hold back the loudest moments so they can't clip. Other music sounds the same, and it is off until you turn it on, and PocketScore suggests it when a score is that loud.",
-    },
-    {
-        since: "1.1.3",
-        kind: "polish",
-        title: "Tapped notes after a pause sound cleanly",
-        how: "Tapping a note on a score that has been stopped for a while no longer sometimes sounds chopped or delayed until you press Play.",
     },
     {
         since: "1.1.1",

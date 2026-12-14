@@ -114,6 +114,10 @@ build, tests, status) before working here.
   stays on the gear. Later the Home page may hold more (the user's idea); add things to the menu and Home, not
   as extra rows on the top bar.
 - **Recent scores** (the user, 12 Dec 2026): Home lists scores opened before (copies in IndexedDB, newest 12 or 50 MB, 3 shown then *Show all*, × removes), so readers needn't press Open score each time. Settings has *Remember recent scores* and *Clear*. Never in the Reso preview. The README must say plainly the copies stay on the device, nothing is sent, and the original file is never changed.
+- **The README's job is to show the useful but easily missed features** (the user, 14 Dec 2026), not to be a
+  manual. Every update that adds or changes something a reader can use adds it to the README's *Handy things
+  you might not notice* (one short line, plain words), and to `docs/USER-GUIDE.md` in full; and the tour
+  (`tourSteps` in `main.ts`) stays in step with the same features. Before finishing a feature, check all three.
 - **Every new or changed feature updates the tour and the README**, without being asked: a tour step
   (`tour` steps in `main.ts`) for any new control, and `docs/USER-GUIDE.md` (add to the README only if an ordinary reader needs it at a glance). The user's standing
   request (10 Oct 2026).
@@ -447,10 +451,6 @@ build, tests, status) before working here.
   on the old order. The C++ should also seek before it triggers, at the next engine rebuild. Separate, not
   fixed: the stopped queue (`idleTarget` in `msaudio-worker.js`) only grows, up to ~255 ms of delay, until restart.
 
-- **A page could stay blank until a zoom rebuilt it** (10 Dec 2026, user's phone screenshot (the device was not stated; none of the user's devices is an iPhone): page 2 empty,
-  playback line drawn, taps playing notes from the unseen music; "pressing zoom gets the score to appear").
-  Drawing a tile waits on the engine, fonts, pictures and canvas memory, and a tile marked "in progress" is
-  never asked again; if any one of them never answers, nothing restarts it. Not reproduced (swiping at 47% on
 - **The stopped stream ran dry on the phone, and a tapped note landed on it** (12 Dec 2026, the user's playback report on
   the speaker, not Bluetooth): while stopped, the audio worker streamed silence all the time; on the phone it ran dry
   13-16 times a second (the stopped queue already at its 256 ms cap), tapped notes came out chopped or delayed, and
@@ -459,6 +459,10 @@ build, tests, status) before working here.
   the score engine sends (a tapped note) wakes it and the player starts a clean run (`idle-sleep-test`, which fails on
   the old worker). Rule: don't keep a stream running for nothing; a state that only the phone shows is called unproven
   until a new report from the phone.
+- **A page could stay blank until a zoom rebuilt it** (10 Dec 2026, user's phone screenshot (the device was not stated; none of the user's devices is an iPhone): page 2 empty,
+  playback line drawn, taps playing notes from the unseen music; "pressing zoom gets the score to appear").
+  Drawing a tile waits on the engine, fonts, pictures and canvas memory, and a tile marked "in progress" is
+  never asked again; if any one of them never answers, nothing restarts it. Not reproduced (swiping at 47% on
   four scores and the canvas-limit test all drew every page), so the cause is unknown. Rule: a wait must not
   be able to last for good (cf. issue #9, "never let a wait depend on one event"): a sweep redraws a tile in view
   that stays blank for ~6 s, dropping the shared request that hung (`opsLoading`), and each attempt checks it

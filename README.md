@@ -53,6 +53,31 @@ Tap **?** at the top for a one-minute tour of the buttons.
 | See fewer buttons | Tap **⛶** (Focus). Tap off the music to bring them back |
 | Change how it behaves | Tap the **gear** (Settings) |
 
+## Handy things you might not notice
+
+- **Jump to a bar or a section.** Tap the bar number under the slider and type a bar, or pick *Verse 1*,
+  *Chorus*… from the menu beside it (when the score has rehearsal marks).
+- **Skip through a long score.** Start scrolling, then drag the handle that appears at the edge.
+- **Hear one note.** While the music is stopped, tap a note to hear just that note.
+- **Practise exactly.** In the speed panel, type a tempo (**♩ =**). With no loop markers, **Loop playback**
+  repeats the whole score.
+- **Mixer.** **100%** is the volume the score was saved with. Tap a part's sound to change its
+  instrument, or **Several parts** to change many at once. **Reverb**, **Master** and the **Metronome**
+  (muted at first) are here too.
+- **Read page by page.** *Page by page* shows one whole page, and the page turns itself as the music
+  reaches it. *Two pages* (device on its side) shows two side by side. Pick the view every score opens in
+  under Settings.
+- **Switch score without losing your place.** Menu, then **Switch to**. Your first score keeps its page,
+  zoom, notes and mixer.
+- **Open from another app (Android).** In Files, tap ⋮ beside a score, then **Share**, then **PocketScore**.
+- **Write with a stylus only.** Turn off **Draw with finger** to scroll with one finger and draw with the pen.
+  **Double-tap** to add text, and drag its corner to resize it.
+- **Listen on the go.** *Keep playing when I leave PocketScore* and *Keep the screen on while playing* are in Settings.
+- **Earbuds a little late?** Raise **Sound delay** in Settings until the cursor and the sound agree.
+- **A very loud score?** Turn on the **Soft limiter** in Settings.
+- **PDFs too.** Open a PDF to read it and write on it, the same way.
+- **After an update**, a short note says what's new. **Settings, then Good to know**, lists tips on all of this.
+
 Every button, setting and trick is in the **[full guide](docs/USER-GUIDE.md)**.
 
 ---

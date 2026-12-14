@@ -4,12 +4,37 @@
 
 // Replaced with the build's content hash by scripts/gen-precache.mjs, so every
 // build is a new service worker and a new cache (old ones are deleted).
-const VERSION = "79c6fb51ed20739d";
+const VERSION = "702af4b22cde76ca";
 const CACHE = "pocketscore-" + VERSION;
 
 async function sha1(res) {
     const digest = await crypto.subtle.digest("SHA-1", await res.arrayBuffer());
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Downloads one listed file and checks it is the one this build lists (its hash). GitHub Pages' servers
+// keep every file for 10 minutes, each on its own clock, so just after a deploy a phone can be handed an
+// older copy of a single file (a stale index.html beside new scripts left the installed app on a bare page,
+// 14 Dec 2026). A wrong copy is asked for again under a different address, which that cache has not seen;
+// still wrong or missing, the file counts as not downloaded. Returns { res } or { why }.
+async function download(f) {
+    const tries = [f.url, f.url + (f.url.includes("?") ? "&" : "?") + "v=" + (f.h || "x")];
+    let why = "";
+    for (const u of tries) {
+        try {
+            const r = await fetch(u, { cache: "no-store" });
+            if (!r.ok) {
+                why = "HTTP " + r.status;
+            } else if (!f.h || await sha1(r.clone()) === f.h) {
+                return { res: r };
+            } else {
+                why = "an out-of-date copy was sent";
+            }
+        } catch (err) {
+            why = (err && err.message) || "the connection failed";
+        }
+    }
+    return { why };
 }
 
 // The copy of `url` kept by an earlier version, if any
@@ -39,8 +64,10 @@ self.addEventListener("install", (event) => {
         const total = files.reduce((a, f) => a + f.size, 0);
         let done = 0;
         let lastTold = 0;
-        // files that could not be downloaded (the connection dropped, the server said no)
+        // files that could not be downloaded (the connection dropped, the server said no), and why: the
+        // page writes the first few into its log, since "1 file" alone told nothing (14 Dec 2026)
         let missing = 0;
+        const failed = [];
         // a write failed because the device is out of storage
         let noRoom = false;
         // one by one (addAll fails as a whole). An update keeps the files that
@@ -56,11 +83,12 @@ self.addEventListener("install", (event) => {
                     if (prev && await sha1(prev.clone()) === f.h) {
                         await cache.put(url, prev);
                     } else {
-                        const r = await fetch(f.url, { cache: "no-store" });
-                        if (r.ok) {
-                            await cache.put(url, r);
+                        const got = await download(f);
+                        if (got.res) {
+                            await cache.put(url, got.res);
                         } else {
                             missing++;
+                            failed.push(`${f.url} (${got.why})`);
                         }
                     }
                 }
@@ -69,6 +97,7 @@ self.addEventListener("install", (event) => {
                 // an update that can't be stored whole is not installed, so the version that works offline
                 // stays as it is (see below)
                 missing++;
+                failed.push(`${f.url} (${(err && err.name) || "error"})`);
                 if (err && err.name === "QuotaExceededError") {
                     noRoom = true;
                     if (self.registration.active) {
@@ -93,7 +122,7 @@ self.addEventListener("install", (event) => {
                 // stay whole, and cannot finish; the page tells the reader and offers a retry
                 await caches.delete(CACHE).catch(() => {});
             }
-            await tellPages({ type: "sw-update-failed", missing, noRoom });
+            await tellPages({ type: "sw-update-failed", missing, noRoom, failed: failed.slice(0, 5) });
             throw new Error(`update not installed: ${missing} file(s) could not be downloaded`);
         }
         await self.skipWaiting();

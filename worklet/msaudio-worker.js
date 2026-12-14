@@ -46,14 +46,6 @@ let lastIdleReport = 0;
 let playing = false;
 let gen = 0; // flush generation: audio rendered before a flush is dropped
 let pumping = false;
-// Stopped and silent: stop streaming silence. A phone (Pixel, speaker, 12 Dec 2026) ran dry 13 times a second on the
-// stopped stream, and a tapped note that landed on it was chopped until Play. After SILENT_BLOCKS blocks of nothing (about
-// 1.4 s) the worker stops rendering while stopped; anything the score engine sends (a tapped note) wakes it for a
-// fresh run, which the player starts cleanly from an empty queue, as it does at Play.
-const SILENT_BLOCKS = 64;
-const WAKE_BLOCKS = 12; // a wake renders this many blocks (about 250 ms) unless there is sound
-let silentBlocks = 0;
-let idleAsleep = false;
 
 // render speed, reported to the page for the playback check
 // Measured only while music plays (rendering silence while stopped is nearly
@@ -89,7 +81,7 @@ function connectRpc(rpc) {
             mod.HEAPU8.set(bytes, ptr);
             mod._mss_rpc_receive(ptr, bytes.length);
             mod._free(ptr);
-            pump(true);
+            pump();
         };
     } else {
         mod.main_worker_rpcSend = (view) => {
@@ -98,7 +90,7 @@ function connectRpc(rpc) {
         };
         rpc.onmessage = (e) => {
             mod.main_worker_rpcListen(e.data);
-            pump(true);
+            pump();
         };
     }
 }
@@ -114,22 +106,6 @@ function renderBlock() {
     }
     // copy out of wasm memory; the copy is transferred to the worklet
     const data = new Float32Array(mod.HEAPF32.buffer, bufPtr, BLOCK * 2).slice();
-    if (playing) {
-        silentBlocks = 0;
-        idleAsleep = false;
-    } else {
-        let loud = false;
-        for (let i = 0; i < data.length; i++) {
-            if (data[i] > 1e-6 || data[i] < -1e-6) {
-                loud = true;
-                break;
-            }
-        }
-        silentBlocks = loud ? 0 : silentBlocks + 1;
-        if (silentBlocks >= SILENT_BLOCKS) {
-            idleAsleep = true;
-        }
-    }
     out.postMessage({ type: "audio", data, gen, playing, target: playTarget }, [data.buffer]);
     inFlight += BLOCK;
 }
@@ -159,16 +135,9 @@ function reportStats() {
 }
 
 // Keep the target amount of audio queued ahead of the speaker.
-function pump(wake = false) {
+function pump() {
     if (!mod || pumping) {
         return;
-    }
-    if (wake && !playing && idleAsleep) {
-        idleAsleep = false;
-        silentBlocks = SILENT_BLOCKS - WAKE_BLOCKS;
-    }
-    if (!playing && idleAsleep) {
-        return; // stopped and silent: nothing to render until the score engine sends something
     }
     pumping = true;
     try {
@@ -195,7 +164,7 @@ self.onmessage = async (e) => {
     }
     if (msg.type === "playing") {
         playing = msg.on;
-        pump(true);
+        pump();
         return;
     }
     if (msg.type !== "init") {
@@ -236,7 +205,7 @@ self.onmessage = async (e) => {
                     playTarget = Math.min(MAX_TARGET, playTarget + 8 * BLOCK);
                     self.postMessage({ type: "underrun", count: underruns, target: playTarget });
                     self.postMessage({ type: "log", text: `audio underrun; queue now ${playTarget} frames` });
-                } else if (!idleAsleep) {
+                } else {
                     idleTarget = Math.min(MAX_IDLE_TARGET, idleTarget + BLOCK);
                     // for the playback report (a tapped note that stutters): told at most once a second
                     idleGaps++;

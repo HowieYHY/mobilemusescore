@@ -69,7 +69,7 @@ try {
         check(await shown(page), "a reader from before the pop-up sees it");
         const r = await read(page);
         check(r.heads.join("|") === "New features|Quality of life", `only what is new, no look back (${r.heads.join(" / ")})`);
-        check(r.items[0] === "Open a recent score again" && r.items.includes("A menu to go between Home and your score") && r.items.includes("Read and write on PDFs") && r.items.length === 7, `entries: ${r.items.join(" | ")}`);
+        check(r.items[0] === "Open a recent score again" && r.items.includes("A menu to go between Home and your score") && r.items.includes("Read and write on PDFs") && r.items.length === 8, `entries: ${r.items.join(" | ")}`);
         check(/^Version \d+\.\d+\.\d+ · \d+(st|nd|rd|th) \w+ \d{4}$/.test(await page.textContent("#news .news-sub")), "the header says the version and its date");
         check(!r.items.includes("Practise slowly"), "older tips are not in the pop-up");
         const text = await page.evaluate(() => document.getElementById("news").innerText);
@@ -102,7 +102,7 @@ try {
         const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.0.38" });
         check(await shown(page), "an updated reader sees it");
         const r = await read(page);
-        check(!r.heads.includes("Good to know") && r.items.length === 7 && r.items.includes("Read and write on PDFs"), `only the new entries (${r.items.join(" | ")})`);
+        check(!r.heads.includes("Good to know") && r.items.length === 8 && r.items.includes("Read and write on PDFs"), `only the new entries (${r.items.join(" | ")})`);
         await context.close();
     }
     // updated from 1.1.0: the new entry first, then every earlier update as a line (version, date) with its notes under it,
@@ -111,7 +111,7 @@ try {
         const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.1.0" });
         check(await shown(page), "a reader on 1.1.0 sees it");
         const r = await read(page);
-        check(r.items.length === 1 && r.items[0] === "Earlier updates in What's new", `the new entry is first (${r.items})`);
+        check(r.items.length === 2 && r.items[0] === "Tapped notes after a pause sound cleanly" && r.items[1] === "Earlier updates in What's new", `the new entry is first (${r.items})`);
         const lines = r.earlier.map((e) => e.line);
         check(/^Version 1\.1\.0 · 12th December 2026$/.test(lines[0]) && /^Version 1\.0\.40 · 10th December 2026$/.test(lines[1]) && /^Version 1\.0\.39 · 7th December 2026$/.test(lines[2]), `newest first (${lines.slice(0, 3).join(" / ")})`);
         check(/^Version 1\.0\.3 · 10th October 2026$/.test(lines[lines.length - 1]) && lines.length >= 30, `back to 1.0.3 (${lines.length} versions, last: ${lines[lines.length - 1]})`);
@@ -131,11 +131,11 @@ try {
         await page.screenshot({ path: process.env.SHOT || "build/whatsnew-earlier.png" });
         await context.close();
     }
-    // 1.1.1 to 1.1.2: nothing a reader sees, so no pop-up (the update is just marked as seen)
+    // a version with nothing a reader sees shows no pop-up (the update is just marked as seen): 1.1.2 had none, 1.1.3 has one
     {
-        const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.1.1" });
-        check(!(await shown(page, 5000)), "a reader on 1.1.1 sees nothing for 1.1.2");
-        check((await stored(page)) === version, "...and is marked up to date");
+        const { context, page } = await visit({ "pocketscore.notes.abc": "{}", "pocketscore.whatsnew": "1.1.2" });
+        check(await shown(page), "a reader on 1.1.2 sees 1.1.3's note");
+        check((await read(page)).items.join("|") === "Tapped notes after a pause sound cleanly", "just that one");
         await context.close();
     }
     // already up to date

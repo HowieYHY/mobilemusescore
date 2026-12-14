@@ -451,6 +451,14 @@ build, tests, status) before working here.
   playback line drawn, taps playing notes from the unseen music; "pressing zoom gets the score to appear").
   Drawing a tile waits on the engine, fonts, pictures and canvas memory, and a tile marked "in progress" is
   never asked again; if any one of them never answers, nothing restarts it. Not reproduced (swiping at 47% on
+- **The stopped stream ran dry on the phone, and a tapped note landed on it** (12 Dec 2026, the user's playback report on
+  the speaker, not Bluetooth): while stopped, the audio worker streamed silence all the time; on the phone it ran dry
+  13-16 times a second (the stopped queue already at its 256 ms cap), tapped notes came out chopped or delayed, and
+  pressing Play fixed it. It never happened on the PC (0 dry spells). The same dry spells, at 1-2 a second, were
+  already in the log before 1.1.0. Fix (1.1.3): stopped and silent for ~1.4 s, the worker stops rendering; anything
+  the score engine sends (a tapped note) wakes it and the player starts a clean run (`idle-sleep-test`, which fails on
+  the old worker). Rule: don't keep a stream running for nothing; a state that only the phone shows is called unproven
+  until a new report from the phone.
   four scores and the canvas-limit test all drew every page), so the cause is unknown. Rule: a wait must not
   be able to last for good (cf. issue #9, "never let a wait depend on one event"): a sweep redraws a tile in view
   that stays blank for ~6 s, dropping the shared request that hung (`opsLoading`), and each attempt checks it
